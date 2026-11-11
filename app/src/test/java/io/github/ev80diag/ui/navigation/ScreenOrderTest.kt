@@ -1,6 +1,7 @@
 package io.github.ev80diag.ui.navigation
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -36,5 +37,14 @@ class ScreenOrderTest {
     @Test fun mostlyVertical_isNothing() {
         assertNull(ScreenOrder.swipeDirection(-300f, 200f, 200f))
         assertTrue(ScreenOrder.swipeDirection(-300f, 100f, 200f) != null)
+    }
+
+    /** The battery chart pans sideways itself: it marks its touch, and the screen swipe skips exactly that gesture. */
+    @Test fun swipeGuard_blocksOneGesture() {
+        val g = SwipeGuard()
+        assertFalse(g.takeBlocked())
+        g.block()
+        assertTrue(g.takeBlocked())
+        assertFalse("the next gesture is free again", g.takeBlocked())
     }
 }

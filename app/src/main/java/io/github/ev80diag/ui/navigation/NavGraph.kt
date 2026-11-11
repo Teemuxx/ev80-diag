@@ -76,24 +76,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * A sideways drag on the screen content that no child used (a chart that pans, a list that scrolls sideways) asks for the
- * next or previous screen. Two fingers (pinch) never count.
+ * A sideways drag on the screen content asks for the next or previous screen, unless a child marked the touch as its own
+ * ([SwipeGuard]: the battery chart pans sideways). Two fingers (pinch) never count.
  */
-private fun Modifier.swipeNavigate(onSwipe: (forward: Boolean) -> Unit): Modifier = pointerInput(Unit) {
+private fun Modifier.swipeNavigate(guard: SwipeGuard, onSwipe: (forward: Boolean) -> Unit): Modifier = pointerInput(Unit) {
     val minDx = 96.dp.toPx()
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
-        var dx = 0f; var dy = 0f; var blocked = false
+        var dx = 0f; var dy = 0f; var fingers = 1
         do {
-            val event = awaitPointerEvent()                   // main pass: the children have had their turn
-            if (event.changes.size > 1) blocked = true
-            event.changes.forEach { c ->
-                val d = c.positionChange()
-                dy += d.y
-                if (c.isConsumed) { if (d.x != 0f) blocked = true } else dx += d.x
-            }
+            val event = awaitPointerEvent()
+            if (event.changes.size > 1) fingers = 2
+            event.changes.forEach { c -> val d = c.positionChange(); dx += d.x; dy += d.y }
         } while (event.changes.any { it.pressed })
-        if (!blocked) ScreenOrder.swipeDirection(dx, dy, minDx)?.let { onSwipe(it) }
+        val claimed = guard.takeBlocked()
+        if (!claimed && fingers == 1) ScreenOrder.swipeDirection(dx, dy, minDx)?.let { onSwipe(it) }
     }
 }
 
@@ -139,6 +136,7 @@ fun AppNavGraph(vanName: String) {
         }
     }
     val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    val swipeGuard = androidx.compose.runtime.remember { SwipeGuard() }
 
     val requested by NavRequests.route.collectAsState()
     LaunchedEffect(requested) {
@@ -213,8 +211,9 @@ fun AppNavGraph(vanName: String) {
             }
         },
     ) { padding ->
+        androidx.compose.runtime.CompositionLocalProvider(LocalSwipeGuard provides swipeGuard) {
         NavHost(navController, startDestination = startRoute,
-            modifier = Modifier.padding(padding).swipeNavigate { forward ->
+            modifier = Modifier.padding(padding).swipeNavigate(swipeGuard) { forward ->
                 ScreenOrder.neighbour(currentRoute, forward)?.let { go(it, if (forward) 1 else -1) }
             },
             enterTransition = { when (swipeDir) { 1 -> slideInHorizontally { it / 3 } + fadeIn(); -1 -> slideInHorizontally { -it / 3 } + fadeIn(); else -> fadeIn() } },
@@ -232,6 +231,7 @@ fun AppNavGraph(vanName: String) {
             composable(Screen.Export.route) { ExportDebugScreen() }
             composable(Screen.Experimental.route) { io.github.ev80diag.ui.screen.ExperimentalScreen() }
             composable(Screen.Settings.route) { SettingsScreen() }
+        }
         }
     }
 }

@@ -61,6 +61,7 @@ fun CellChart(
     val range by rememberUpdatedState(xMin to xMax)
     val tap by rememberUpdatedState(onTapTime)
     val transform by rememberUpdatedState(onTransform)
+    val swipeGuard = io.github.ev80diag.ui.navigation.LocalSwipeGuard.current      // this chart pans sideways itself
     Canvas(modifier.fillMaxWidth().height(height)
         .pointerInput(Unit) {
             detectTapGestures { o ->
@@ -73,6 +74,7 @@ fun CellChart(
             // pinch zooms, a horizontal drag pans; a vertical drag is left to the page scroll
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
+                swipeGuard?.block()
                 do {
                     val event = awaitPointerEvent()
                     val zoom = event.calculateZoom()

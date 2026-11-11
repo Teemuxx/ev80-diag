@@ -21,3 +21,17 @@ object ScreenOrder {
     fun swipeDirection(dx: Float, dy: Float, minDx: Float): Boolean? =
         if (abs(dx) >= minDx && abs(dx) > 2 * abs(dy)) dx < 0 else null
 }
+
+/**
+ * Elements that use sideways drags themselves (the battery chart) call [block] when a touch starts on them; the screen swipe
+ * then ignores that one gesture. (Watching which child "consumed" a drag can't tell a chart from the page's vertical scroll.)
+ */
+class SwipeGuard {
+    @Volatile private var blocked = false
+    fun block() { blocked = true }
+    /** Whether the gesture that just ended was claimed by a child; clears the mark for the next one. */
+    fun takeBlocked(): Boolean = blocked.also { blocked = false }
+}
+
+/** Provided by the nav graph; null where there is no screen swipe (previews, tests). */
+val LocalSwipeGuard = androidx.compose.runtime.staticCompositionLocalOf<SwipeGuard?> { null }
