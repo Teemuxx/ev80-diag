@@ -16,6 +16,15 @@ object Recorder {
     val state: StateFlow<RecorderState> = _state
     internal fun publish(s: RecorderState) { _state.value = s }
 
+    /** Raw monitor on the Experimental screen: the screen switches it on while it is visible; the service passes it on. */
+    private val _monitorWanted = MutableStateFlow(false)
+    val monitorWanted: StateFlow<Boolean> = _monitorWanted
+    fun setMonitorActive(on: Boolean) { _monitorWanted.value = on }
+    private val _monitor = MutableStateFlow<List<io.github.ev80diag.pipeline.MonitorRow>>(emptyList())
+    val monitor: StateFlow<List<io.github.ev80diag.pipeline.MonitorRow>> = _monitor
+    internal fun publishMonitor(rows: List<io.github.ev80diag.pipeline.MonitorRow>) { _monitor.value = rows }
+    fun monitorBaseline(ctx: Context) = ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_MONITOR_BASELINE))
+
     /** Set by MainActivity; the service posts a notification instead of opening a screen while the app is hidden. */
     @Volatile var appInForeground = false
 
@@ -24,6 +33,7 @@ object Recorder {
     const val ACTION_REPLAY = "io.github.ev80diag.REPLAY"
     const val ACTION_STOP = "io.github.ev80diag.STOP"
     const val ACTION_MARK = "io.github.ev80diag.MARK"
+    const val ACTION_MONITOR_BASELINE = "io.github.ev80diag.MONITOR_BASELINE"
     const val ACTION_CHOOSE_PROFILE = "io.github.ev80diag.CHOOSE_PROFILE"
     const val EXTRA_PROFILE_ID = "profile_id"
     /** Reconnect to the last adapter (automatic mode at app start); ignored while recording. */

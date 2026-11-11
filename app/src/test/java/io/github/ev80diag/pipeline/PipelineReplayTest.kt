@@ -177,6 +177,20 @@ class PipelineReplayTest {
     }
 
     @Test
+    fun monitor_filledOnlyWhileActive() {
+        fun runWith(active: Boolean): Pipeline {
+            val p = Pipeline(Files.createTempDirectory("s").toFile(), { FullCanLogging.CHARGING_ONLY }, FakeRepo(), profileId = 1, replayMode = true)
+            p.monitorActive = active
+            runBlocking { var given = false; p.run { if (given) null else { given = true; ReplaySource(fixture("et_terra54_end.log.gz")) } } }
+            return p
+        }
+        assertTrue(runWith(false).monitor.value.isEmpty())
+        val rows = runWith(true).monitor.value
+        assertTrue("rows ${rows.size}", rows.size > 10)
+        assertTrue(rows.any { it.id == 0x200 && it.hz > 1.0 })
+    }
+
+    @Test
     fun stateFlow_endsDisconnected() {
         val repo = FakeRepo()
         val p = runPipeline("et_terra54_end.log.gz", FullCanLogging.CHARGING_ONLY, repo, Files.createTempDirectory("s").toFile())

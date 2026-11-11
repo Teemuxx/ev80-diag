@@ -105,6 +105,7 @@ class Pipeline(
     private sealed interface Ctl {
         data class Choose(val profileId: Long) : Ctl
         data class Mark(val tsMs: Long, val text: String, val photoPath: String? = null) : Ctl
+        data object MonitorBaseline : Ctl
     }
 
     /**
@@ -120,6 +121,12 @@ class Pipeline(
 
     /** Saves a timestamped note (database, and the open session's marks file when there is a raw log). */
     fun mark(text: String, photoPath: String? = null) = post(Ctl.Mark(clock(), text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim(), photoPath))
+
+    /** Raw monitor (Experimental screen): fed in the decode loop only while [monitorActive], so it costs nothing otherwise. */
+    @Volatile var monitorActive = false
+    private val _monitor = MutableStateFlow<List<MonitorRow>>(emptyList())
+    val monitor: StateFlow<List<MonitorRow>> = _monitor
+    fun monitorBaseline() = post(Ctl.MonitorBaseline)
 
     /** The owner's answer to [ProfileEvent.Ask], an Undo of [ProfileEvent.Switched], or a tap on another van. */
     fun chooseProfile(id: Long) = post(Ctl.Choose(id))
@@ -241,6 +248,7 @@ class Pipeline(
         val decoder = Decoder()
         val tracker = VanStateTracker()
         val detector = SessionDetector()
+        val rawMonitor = RawMonitor()
         val latest = HashMap<String, Double>()
         var frames = 0L
         var lastTs = 0L
@@ -324,6 +332,8 @@ class Pipeline(
         fun publish(now: Long, force: Boolean = false) {
             if (!force && now - lastPublish < PUBLISH_EVERY_MS) return
             lastPublish = now
+            if (monitorActive) _monitor.value = rawMonitor.rows(lastTs.takeIf { it > 0 } ?: now)
+            else if (_monitor.value.isNotEmpty()) { _monitor.value = emptyList(); rawMonitor.clear() }
             val m = metrics
             _state.value = RecorderState(
                 link = link, adapterName = adapterName, framesPerSec = fps,
@@ -402,7 +412,9 @@ class Pipeline(
                     soc.onProfile(c.profileId, revertCurrent = undo)
                     publish(lastTs, force = true)
                 }
+                is Ctl.MonitorBaseline -> rawMonitor.setBaseline()
                 is Ctl.Mark -> {
+                    rawMonitor.setBaseline()           // a mark is the "before" of whatever the owner does next
                     repo.addMark(MarkEntity(profileId = _profileId.value, sessionId = openId, tsMs = c.tsMs, text = c.text, photoPath = c.photoPath))
                     // laptop tools read the .marks file: name the photo there too
                     cmds.send(RawCmd.Mark(c.tsMs, c.photoPath?.let { "${c.text} [photo ${File(it).name}]" } ?: c.text))
@@ -430,6 +442,7 @@ class Pipeline(
                     if (newRun || armTs == null || (openId == null && f.timestamp - lastTs > REARM_GAP_MS)) arm(f.timestamp)
                     newRun = false; live = true
                     frames++; lastTs = f.timestamp
+                    if (monitorActive) rawMonitor.onFrame(f.id, f.data, f.timestamp)
                     val decoded = decoder.decode(f)
                     if (decoded.isNotEmpty()) latest.putAll(decoded)
                     decoded["odo_km"]?.takeIf { it > 0 }?.let { seenOdo = it }
