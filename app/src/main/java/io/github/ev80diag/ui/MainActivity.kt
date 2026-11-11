@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -45,6 +47,7 @@ class MainActivity : AppCompatActivity() {
         settings = AppSettings(this)
         enableEdgeToEdge()
         handleIntent(intent)
+        lifecycleScope.launch { io.github.ev80diag.update.UpdateChecker.refresh(this@MainActivity) }      // only when switched on; at most once a day
         // automatic mode records from app start too (spec §11), not only after boot or a USB plug-in
         if (savedInstanceState == null && settings.recordingMode == RecordingMode.AUTOMATIC &&
             settings.lastSource != LastSource.NONE && Recorder.state.value.link == LinkStatus.DISCONNECTED) Recorder.resume(this)

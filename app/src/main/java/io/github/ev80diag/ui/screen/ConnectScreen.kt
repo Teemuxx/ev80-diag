@@ -146,7 +146,19 @@ fun ConnectScreen(modifier: Modifier = Modifier, onEditVan: (Long) -> Unit = {},
         proceedConnect()
     }
 
+    val update by io.github.ev80diag.update.UpdateChecker.available.collectAsState()
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        update?.let { r ->
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(stringResource(R.string.update_available, r.version), style = MaterialTheme.typography.titleSmall)
+                    Row {
+                        TextButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url))) }) { Text(stringResource(R.string.btn_open)) }
+                        TextButton({ vm.settings.dismissedVersion = r.version; io.github.ev80diag.update.UpdateChecker.evaluate(ctx) }) { Text(stringResource(R.string.btn_later)) }
+                    }
+                }
+            }
+        }
         Text(stringResource(R.string.vans_title), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
         // while connected, another van takes this connection's data along: ask first (a look at its history is not meant)
         var confirmVan by remember { mutableStateOf<ProfileEntity?>(null) }

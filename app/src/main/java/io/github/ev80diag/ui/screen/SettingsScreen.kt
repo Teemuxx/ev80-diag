@@ -25,6 +25,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,8 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
     var lowCell by remember { mutableIntStateOf(settings.lowCellMv) }
     var insulation by remember { mutableIntStateOf(settings.insulationLowKOhm) }
     var cold by remember { mutableIntStateOf(settings.coldBatteryC) }
+    var updateOn by remember { mutableStateOf(settings.updateCheck) }
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Section(R.string.section_general)
@@ -108,6 +111,13 @@ fun SettingsScreen(modifier: Modifier = Modifier) {
         NumberRow(R.string.setting_low_cell, lowCell, AppSettings.LOW_CELL_MV) { lowCell = it; settings.lowCellMv = it }
         NumberRow(R.string.setting_insulation, insulation, AppSettings.INSULATION_LOW_KOHM) { insulation = it; settings.insulationLowKOhm = it }
         NumberRow(R.string.setting_cold, cold, AppSettings.COLD_BATTERY_C) { cold = it; settings.coldBatteryC = it }
+
+        Section(R.string.section_updates)
+        SwitchRow(R.string.setting_update_check, updateOn) {
+            updateOn = it; settings.updateCheck = it
+            scope.launch { io.github.ev80diag.update.UpdateChecker.refresh(ctx, force = true) }
+        }
+        Text(stringResource(R.string.setting_update_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

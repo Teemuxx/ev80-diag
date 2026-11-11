@@ -63,6 +63,22 @@ class AppSettings(private val prefs: SharedPreferences) {
     var firstStartDone: Boolean
         get() = prefs.getBoolean("first_start_done", false)
         set(v) = prefs.edit().putBoolean("first_start_done", v).apply()
+    /** Off by default: the update hint is the app's only use of the internet. */
+    var updateCheck: Boolean
+        get() = prefs.getBoolean("update_check", UPDATE_CHECK_DEFAULT)
+        set(v) = prefs.edit().putBoolean("update_check", v).apply()
+    var lastUpdateCheckMs: Long
+        get() = prefs.getLong("update_last_check_ms", 0L)
+        set(v) = prefs.edit().putLong("update_last_check_ms", v).apply()
+    var updateLatestVersion: String?
+        get() = prefs.getString("update_latest_version", null)
+        set(v) = prefs.edit().putString("update_latest_version", v).apply()
+    var updateLatestUrl: String?
+        get() = prefs.getString("update_latest_url", null)
+        set(v) = prefs.edit().putString("update_latest_url", v).apply()
+    var dismissedVersion: String?
+        get() = prefs.getString("update_dismissed_version", null)
+        set(v) = prefs.edit().putString("update_dismissed_version", v).apply()
     var keepScreenOn: Boolean
         get() = prefs.getBoolean("keep_screen_on", true)
         set(v) = prefs.edit().putBoolean("keep_screen_on", v).apply()
@@ -71,6 +87,7 @@ class AppSettings(private val prefs: SharedPreferences) {
         set(v) = prefs.edit().putBoolean("open_charging_on_start", v).apply()
 
     companion object {
+        const val UPDATE_CHECK_DEFAULT = false
         val DRIVE_RETENTION_DAYS = NumberSpec(90, 7..365)
         val SPREAD_WARN_MV = NumberSpec(80, 30..300)
         /** Above the 36 kΩ at which the BMS stops a charge, so the amber zone never vanishes. */

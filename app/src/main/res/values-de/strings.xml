@@ -361,4 +361,10 @@
     <string name="first_title_van">Dein Van</string>
     <string name="first_van_hint">Kilometerstand und Batteriegröße werden beim ersten Verbinden automatisch gelesen.</string>
     <string name="first_skip">Einrichtung überspringen</string>
+    <string name="section_updates">Updates</string>
+    <string name="setting_update_check">Auf GitHub nach neuen Versionen suchen</string>
+    <string name="setting_update_hint">Höchstens einmal am Tag; fragt github.com nach der neuesten Version und sendet sonst nichts. Standardmäßig aus.</string>
+    <string name="update_available">Version %1$s ist verfügbar</string>
+    <string name="btn_open">Öffnen</string>
+    <string name="btn_later">Später</string>
 </resources>

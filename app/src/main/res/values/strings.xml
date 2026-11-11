@@ -361,4 +361,10 @@
     <string name="first_title_van">Your van</string>
     <string name="first_van_hint">Odometer and battery size are read automatically the first time you connect.</string>
     <string name="first_skip">Skip setup</string>
+    <string name="section_updates">Updates</string>
+    <string name="setting_update_check">Check for new versions on GitHub</string>
+    <string name="setting_update_hint">Once a day at most; asks github.com for the newest release and sends nothing else. Off by default.</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="btn_open">Open</string>
+    <string name="btn_later">Later</string>
 </resources>
