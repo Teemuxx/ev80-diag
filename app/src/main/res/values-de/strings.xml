@@ -332,4 +332,24 @@
     <string name="mark_photo_add">Foto vom Display hinzufügen</string>
     <string name="mark_photo_retake">Neues Foto aufnehmen</string>
     <string name="mark_photo_remove">Foto entfernen</string>
+    <string name="nav_experimental">Experimentell</string>
+    <string name="tile_group_all_values">Alle Werte</string>
+    <string name="tile_all_values">Beliebiger Wert…</string>
+    <string name="sig_bms_stage_200b1">BMS-Stufenbits (0x200 B1)</string>
+    <string name="sig_pack_550_b7">Pack-Nachricht Byte 7 (0x550 B7)</string>
+    <string name="exp_marks">Markierungen</string>
+    <string name="exp_mark_button">Moment markieren (mit Foto)</string>
+    <string name="exp_mark_needs_connection">Zum Markieren zuerst verbinden.</string>
+    <string name="exp_no_marks">Noch keine Markierungen.</string>
+    <string name="exp_photo">Foto</string>
+    <string name="exp_photo_missing">Die Fotodatei fehlt.</string>
+    <string name="exp_signals">Unbestätigte Signale</string>
+    <string name="exp_signals_hint">Werte, die wir sehen, aber nicht sicher kennen. Nur als Vermutung nehmen.</string>
+    <string name="status_unknown">unbekannt</string>
+    <string name="status_probable">wahrscheinlich</string>
+    <string name="exp_monitor">Rohdaten-Monitor</string>
+    <string name="exp_monitor_on">Alle CAN-IDs anzeigen</string>
+    <string name="exp_baseline">Basis setzen</string>
+    <string name="exp_monitor_hint">Fette, unterstrichene Bytes haben sich seit der letzten Markierung oder Basis geändert; NEW kennzeichnet eine ID, die damals noch fehlte.</string>
+    <string name="exp_coming_later">Später: eine Warnung für eine Zelle, deren Spannung unter Last stärker einbricht als die der anderen.</string>
 </resources>

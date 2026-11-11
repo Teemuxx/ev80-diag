@@ -48,4 +48,22 @@ class TileLayoutTest {
         store.save(TileLayout.DEFAULT)
         assertEquals(TileLayout.DEFAULT, store.load())
     }
+
+    @Test fun signalTile_roundTrip() {
+        val layout = TileLayout.DEFAULT.toMutableList().also { it[2] = TileSpec(TileKind.SIGNAL, key = "dc_link_v") }
+        assertEquals("SIGNAL:dc_link_v", TileLayout.encode(layout).split(';')[2])
+        assertEquals(layout, TileLayout.decode(TileLayout.encode(layout)))
+    }
+
+    @Test fun signalTile_unknownKey_fallsBackToDefault() {
+        assertEquals(TileLayout.DEFAULT[0], TileLayout.decode("SIGNAL:no_such_signal")[0])
+        assertEquals(TileLayout.DEFAULT[0], TileLayout.decode("SIGNAL")[0])
+    }
+
+    /** What 0.4 stored must decode exactly as before. */
+    @Test fun oldLayoutString_decodesUnchanged() {
+        val old = "SOC_APP;RANGE_APP;SPEED;POWER;CELLS_MIN_MAX;CONS_NOW;V12;ODOMETER"
+        assertEquals(TileLayout.DEFAULT, TileLayout.decode(old))
+        assertEquals(old, TileLayout.encode(TileLayout.DEFAULT))
+    }
 }

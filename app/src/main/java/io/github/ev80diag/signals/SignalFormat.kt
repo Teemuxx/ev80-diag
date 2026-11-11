@@ -18,6 +18,18 @@ object SignalFormat {
         }
     }
 
+    /** A value as a tile shows it: no context needed. Gear as a letter, flags and states as hex, the rest with its unit. */
+    fun plain(key: String, value: Double, locale: Locale = Locale.getDefault()): String = when (key) {
+        "gear" -> gearLetter(value) ?: "%.0f".format(locale, value)
+        "bms_state", "hv_flags" -> "0x%02X".format(value.toInt())
+        "insulation_fault" -> value.toInt().toString()
+        else -> {
+            val unit = SignalTable.all.firstOrNull { it.key == key }?.unit.orEmpty()
+            val number = String.format(locale, "%.${decimals(unit)}f", value)
+            if (unit.isEmpty()) number else "$number $unit"
+        }
+    }
+
     fun gearLetter(v: Double): String? = when (v.toInt()) { 5 -> "D"; 6 -> "N"; 7 -> "R"; 8 -> "P"; else -> null }
 
     fun decimals(unit: String): Int = when (unit) {

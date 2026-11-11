@@ -332,4 +332,24 @@
     <string name="mark_photo_add">Add dash photo</string>
     <string name="mark_photo_retake">Take another photo</string>
     <string name="mark_photo_remove">Remove photo</string>
+    <string name="nav_experimental">Experimental</string>
+    <string name="tile_group_all_values">All values</string>
+    <string name="tile_all_values">Any value…</string>
+    <string name="sig_bms_stage_200b1">BMS stage bits (0x200 B1)</string>
+    <string name="sig_pack_550_b7">Pack message byte 7 (0x550 B7)</string>
+    <string name="exp_marks">Marks</string>
+    <string name="exp_mark_button">Mark a moment (with photo)</string>
+    <string name="exp_mark_needs_connection">Connect first to mark a moment.</string>
+    <string name="exp_no_marks">No marks yet.</string>
+    <string name="exp_photo">photo</string>
+    <string name="exp_photo_missing">The photo file is gone.</string>
+    <string name="exp_signals">Unconfirmed signals</string>
+    <string name="exp_signals_hint">Values we see but are not sure about. Treat them as guesses.</string>
+    <string name="status_unknown">unknown</string>
+    <string name="status_probable">probable</string>
+    <string name="exp_monitor">Raw monitor</string>
+    <string name="exp_monitor_on">Show all CAN IDs</string>
+    <string name="exp_baseline">Set baseline</string>
+    <string name="exp_monitor_hint">Bold, underlined bytes changed since the last mark or baseline; NEW marks an ID that was not there then.</string>
+    <string name="exp_coming_later">Coming later: a warning for a cell whose voltage sags more than the others under load.</string>
 </resources>

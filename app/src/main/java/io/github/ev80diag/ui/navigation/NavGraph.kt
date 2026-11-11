@@ -9,6 +9,7 @@ import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.SaveAlt
+import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.ViewModule
@@ -81,6 +82,7 @@ private val DETAILS = NavItem(Screen.Details, Icons.Default.List, R.string.nav_d
 private val MORE = listOf(
     NavItem(Screen.Connect, Icons.Default.Bluetooth, R.string.nav_connect),
     NavItem(Screen.Export, Icons.Default.SaveAlt, R.string.nav_export),
+    NavItem(Screen.Experimental, Icons.Default.Science, R.string.nav_experimental),
     NavItem(Screen.Settings, Icons.Default.Settings, R.string.nav_settings),
 )
 
@@ -186,6 +188,7 @@ fun AppNavGraph(vanName: String) {
             }
             composable(Screen.Charging.route) { ChargingScreen(onShare = { id -> scope.launch { shareSession(ctx, id, ExportFormat.BUNDLE) } }) }
             composable(Screen.Export.route) { ExportDebugScreen() }
+            composable(Screen.Experimental.route) { io.github.ev80diag.ui.screen.ExperimentalScreen() }
             composable(Screen.Settings.route) { SettingsScreen() }
         }
     }

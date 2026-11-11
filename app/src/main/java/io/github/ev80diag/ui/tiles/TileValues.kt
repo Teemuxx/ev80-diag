@@ -67,6 +67,7 @@ object TileValues {
             TileKind.V12 -> TileText(f(l.v12, 1, "V"), null)
             TileKind.CHARGE_POWER -> TileText(f(c.state.charge?.powerKw, 1, "kW"), null)
             TileKind.CHARGED_KWH -> TileText(f(c.state.charge?.chargedKwh, 1, "kWh"), null)
+            TileKind.SIGNAL -> TileText(spec.key?.let { k -> d[k]?.let { SignalFormat.plain(k, it, c.locale) } } ?: DASH, null)
             TileKind.INSULATION -> TileText(d["insulation_kohm"]?.takeIf { it < 10_000.0 }?.let {
                 if (it >= 1000) String.format(c.locale, "%.2f MΩ", it / 1000) else String.format(c.locale, "%.0f kΩ", it) } ?: DASH, null)
         }

@@ -39,6 +39,9 @@ object SignalTable {
         SignalDef("brake_pedal", 0x260, 3, 1, "", DRIVING, VERIFIED, R.string.sig_brake_pedal, R.string.sig_brake_pedal_expl),
         // B3 = B4 always (one value); fast-changing, so neither motor nor inverter is confirmed
         SignalDef("drive_temp_302", 0x302, 3, 1, "°C", DRIVING, PROBABLE, R.string.sig_drive_temp_302, R.string.sig_drive_temp_302_expl, offset = -40.0),
+        // Experimental only (spec §5.9): seen to change, meaning not known
+        SignalDef("bms_stage_200b1", 0x200, 1, 1, "", CHARGING, UNKNOWN, R.string.sig_bms_stage_200b1),
+        SignalDef("pack_550_b7", 0x550, 7, 1, "", BATTERY, UNKNOWN, R.string.sig_pack_550_b7),
         SignalDef("range_dash_km", 0x08A, 1, 1, "km", DRIVING, VERIFIED, R.string.sig_range_dash_km),
     )
 

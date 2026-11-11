@@ -1,8 +1,9 @@
 package io.github.ev80diag.ui.tiles
 
 import io.github.ev80diag.data.KeyValue
+import io.github.ev80diag.signals.SignalTable
 
-/** The 8 tiles, stored as "KIND" or "CONS_PERIOD:from:to", joined with ';'. Broken slots fall back to [DEFAULT]. */
+/** The 8 tiles, stored as "KIND", "CONS_PERIOD:from:to" or "SIGNAL:key", joined with ';'. Broken slots fall back to [DEFAULT]. */
 object TileLayout {
     const val SIZE = 8
     val DEFAULT: List<TileSpec> = listOf(
@@ -11,7 +12,11 @@ object TileLayout {
     ).map { TileSpec(it) }
 
     fun encode(tiles: List<TileSpec>): String = tiles.joinToString(";") { t ->
-        if (t.kind == TileKind.CONS_PERIOD) "${t.kind.name}:${t.fromMs}:${t.toMs}" else t.kind.name
+        when (t.kind) {
+            TileKind.CONS_PERIOD -> "${t.kind.name}:${t.fromMs}:${t.toMs}"
+            TileKind.SIGNAL -> "${t.kind.name}:${t.key}"
+            else -> t.kind.name
+        }
     }
 
     fun decode(text: String?): List<TileSpec> {
@@ -22,6 +27,7 @@ object TileLayout {
     private fun parse(p: String): TileSpec? {
         val f = p.split(':')
         val kind = TileKind.entries.firstOrNull { it.name == f[0] } ?: return null
+        if (kind == TileKind.SIGNAL) return f.getOrNull(1)?.takeIf { k -> SignalTable.all.any { it.key == k } }?.let { TileSpec(kind, key = it) }
         if (kind != TileKind.CONS_PERIOD) return TileSpec(kind)
         val from = f.getOrNull(1)?.toLongOrNull() ?: return null
         val to = f.getOrNull(2)?.toLongOrNull() ?: return null

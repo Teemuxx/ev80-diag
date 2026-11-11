@@ -111,7 +111,7 @@ fun DetailsScreen(modifier: Modifier = Modifier, vm: DetailsViewModel = viewMode
     }
 }
 
-private fun groupRes(g: SignalGroup) = when (g) {
+internal fun groupRes(g: SignalGroup) = when (g) {
     SignalGroup.BATTERY -> R.string.tile_group_battery; SignalGroup.CHARGING -> R.string.tile_group_charging
     SignalGroup.DRIVING -> R.string.tile_group_driving; SignalGroup.VEHICLE -> R.string.details_group_vehicle
 }

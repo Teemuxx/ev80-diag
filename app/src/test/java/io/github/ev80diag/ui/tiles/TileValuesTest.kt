@@ -44,4 +44,19 @@ class TileValuesTest {
             assertTrue("$k", t.value.isNotEmpty())
         }
     }
+
+    @Test fun signalTile_formatsWithUnit() {
+        val st = RecorderState(decoded = mapOf("dc_link_v" to 344.2))
+        assertEquals("344.2 V", TileValues.of(TileSpec(TileKind.SIGNAL, key = "dc_link_v"), 0, ctx(st)).value)
+    }
+
+    @Test fun signalTile_missingValue_dash() {
+        assertEquals("–", TileValues.of(TileSpec(TileKind.SIGNAL, key = "dc_link_v"), 0, ctx()).value)
+    }
+
+    @Test fun signalTile_gearAndFlags() {
+        val st = RecorderState(decoded = mapOf("gear" to 5.0, "hv_flags" to 13.0))
+        assertEquals("D", TileValues.of(TileSpec(TileKind.SIGNAL, key = "gear"), 0, ctx(st)).value)
+        assertEquals("0x0D", TileValues.of(TileSpec(TileKind.SIGNAL, key = "hv_flags"), 0, ctx(st)).value)
+    }
 }

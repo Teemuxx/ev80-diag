@@ -1,10 +1,12 @@
 package io.github.ev80diag.ui.tiles
 
 import io.github.ev80diag.R
+import io.github.ev80diag.signals.SignalTable
 
 enum class TileGroup(val labelRes: Int) {
     BATTERY(R.string.tile_group_battery), DRIVING(R.string.tile_group_driving),
-    TEMPS_12V(R.string.tile_group_temps), CHARGING(R.string.tile_group_charging)
+    TEMPS_12V(R.string.tile_group_temps), CHARGING(R.string.tile_group_charging),
+    ALL_VALUES(R.string.tile_group_all_values)
 }
 
 /** Every value a tile can show (spec §5.3), grouped as in the picker. */
@@ -33,7 +35,12 @@ enum class TileKind(val group: TileGroup, val labelRes: Int) {
     CHARGE_POWER(TileGroup.CHARGING, R.string.charge_power),
     CHARGED_KWH(TileGroup.CHARGING, R.string.charge_charged),
     INSULATION(TileGroup.CHARGING, R.string.charge_insulation),
+    /** Any verified or probable signal of the Details screen; [TileSpec.key] says which. */
+    SIGNAL(TileGroup.ALL_VALUES, R.string.tile_all_values),
 }
 
-/** One tile; [fromMs]/[toMs] only for [TileKind.CONS_PERIOD]. */
-data class TileSpec(val kind: TileKind, val fromMs: Long? = null, val toMs: Long? = null)
+/** One tile; [fromMs]/[toMs] only for [TileKind.CONS_PERIOD], [key] only for [TileKind.SIGNAL]. */
+data class TileSpec(val kind: TileKind, val fromMs: Long? = null, val toMs: Long? = null, val key: String? = null) {
+    /** The tile's title: a signal tile is named after its signal. */
+    fun labelRes(): Int = if (kind == TileKind.SIGNAL) SignalTable.all.firstOrNull { it.key == key }?.nameRes ?: kind.labelRes else kind.labelRes
+}
