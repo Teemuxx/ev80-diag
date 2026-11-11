@@ -172,6 +172,7 @@ class ProfileSwitchTest {
             override val info = io.github.ev80diag.transport.SourceInfo(io.github.ev80diag.transport.SourceKind.STN_BT, "test", true, 1)
             override suspend fun run(sink: io.github.ev80diag.transport.FrameSink) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
                 var ts = 1_000_000L
+                p.mark("warm up")       // class loading and the first Regex use are not what is measured
                 // one frame at a time, so the decoder waits for the next one each time (as with a live adapter)
                 repeat(400_000) { sink.onFrame(io.github.ev80diag.can.CanFrame(0x7F0, ByteArray(8), ts++)); kotlinx.coroutines.yield() }
                 val t0 = System.nanoTime(); p.mark("after an hour"); markNs = System.nanoTime() - t0
@@ -179,8 +180,8 @@ class ProfileSwitchTest {
             }
         }
         runBlocking { var given = false; p.run { if (given) null else { given = true; src } } }
-        assertEquals("after an hour", repo.marks.single().text)
-        assertTrue("mark took ${markNs / 1_000_000.0} ms", markNs < 8_000_000)   // the old pile-up took 17 ms; a cold first call measures 3 ms on a busy machine
+        assertEquals(listOf("warm up", "after an hour"), repo.marks.map { it.text })
+        assertTrue("mark took ${markNs / 1_000_000.0} ms", markNs < 8_000_000)   // the old pile-up took 17 ms; a warm call takes microseconds
     }
 
     /** Review C1: a replay never moves data, whatever the owner taps. */

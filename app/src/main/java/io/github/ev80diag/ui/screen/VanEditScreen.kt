@@ -51,7 +51,6 @@ fun VanEditScreen(vanId: Long, onDone: () -> Unit, modifier: Modifier = Modifier
     val scope = rememberCoroutineScope()
     var name by rememberSaveable(f.van.id) { mutableStateOf(f.van.name) }
     var vin by rememberSaveable(f.van.id) { mutableStateOf(f.van.vin.orEmpty()) }
-    var notes by rememberSaveable(f.van.id) { mutableStateOf(f.van.notes.orEmpty()) }
     var capacity by rememberSaveable(f.van.id) { mutableStateOf("%.0f".format(f.capacityAh)) }
     var askDelete by remember { mutableStateOf(0) }       // 0 none, 1 first question, 2 confirm
     var exporting by remember { mutableStateOf(false) }
@@ -65,14 +64,13 @@ fun VanEditScreen(vanId: Long, onDone: () -> Unit, modifier: Modifier = Modifier
         OutlinedTextField(capacity, { capacity = it }, label = { Text(stringResource(R.string.van_field_capacity)) }, singleLine = true,
             isError = capacityAh == null, supportingText = { Text(stringResource(R.string.van_field_capacity_hint)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.van_field_notes)) }, minLines = 3, modifier = Modifier.fillMaxWidth())
         if (!isNew) {
             Text(stringResource(R.string.van_recognition,
                 f.van.lastOdoKm?.let { "%,.0f km".format(it) } ?: "–", f.van.lastChargeKwh?.let { "%,.0f kWh".format(it) } ?: "–"),
                 style = MaterialTheme.typography.bodySmall)
             Text(pluralStringResource(R.plurals.van_data_size, f.sessions, f.sessions, Formatter.formatShortFileSize(ctx, f.bytes)), style = MaterialTheme.typography.bodySmall)
         }
-        Button({ vm.save(name, vin, notes, capacityAh, onDone) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && capacityAh != null) {
+        Button({ vm.save(name, vin, capacityAh, onDone) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && capacityAh != null) {
             Text(stringResource(R.string.btn_save))
         }
         if (!isNew) OutlinedButton({

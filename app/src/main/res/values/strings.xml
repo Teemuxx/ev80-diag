@@ -293,7 +293,6 @@
     <string name="van_field_vin">VIN (optional)</string>
     <string name="van_field_capacity">Usable capacity (Ah)</string>
     <string name="van_field_capacity_hint">Used by the app\'s own SOC estimate (50–300 Ah).</string>
-    <string name="van_field_notes">Notes (e.g. 2026-06-19 cells rebalanced)</string>
     <string name="van_recognition">Recognition: odometer %1$s · charge counter %2$s</string>
     <plurals name="van_data_size">
         <item quantity="one">%1$d session · raw logs %2$s</item>
@@ -352,4 +351,14 @@
     <string name="exp_baseline">Set baseline</string>
     <string name="exp_monitor_hint">Bold, underlined bytes changed since the last mark or baseline; NEW marks an ID that was not there then.</string>
     <string name="exp_coming_later">Coming later: a warning for a cell whose voltage sags more than the others under load.</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_next">Next</string>
+    <string name="btn_start">Start</string>
+    <string name="first_step">Step %1$d of %2$d</string>
+    <string name="first_title_language">Language</string>
+    <string name="first_title_adapter">Your adapter</string>
+    <string name="first_adapter_hint">Plug in or pair your OBDLink or USB-CAN adapter now, then pick it. You can change this later on the Connect screen.</string>
+    <string name="first_title_van">Your van</string>
+    <string name="first_van_hint">Odometer and battery size are read automatically the first time you connect.</string>
+    <string name="first_skip">Skip setup</string>
 </resources>

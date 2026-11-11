@@ -293,7 +293,6 @@
     <string name="van_field_vin">FIN (optional)</string>
     <string name="van_field_capacity">Nutzbare Kapazität (Ah)</string>
     <string name="van_field_capacity_hint">Für die app-eigene SOC-Schätzung (50–300 Ah).</string>
-    <string name="van_field_notes">Notizen (z. B. 2026-06-19 Zellen ausgeglichen)</string>
     <string name="van_recognition">Erkennung: Kilometerstand %1$s · Ladezähler %2$s</string>
     <plurals name="van_data_size">
         <item quantity="one">%1$d Sitzung · Rohlogs %2$s</item>
@@ -352,4 +351,14 @@
     <string name="exp_baseline">Basis setzen</string>
     <string name="exp_monitor_hint">Fette, unterstrichene Bytes haben sich seit der letzten Markierung oder Basis geändert; NEW kennzeichnet eine ID, die damals noch fehlte.</string>
     <string name="exp_coming_later">Später: eine Warnung für eine Zelle, deren Spannung unter Last stärker einbricht als die der anderen.</string>
+    <string name="btn_back">Zurück</string>
+    <string name="btn_next">Weiter</string>
+    <string name="btn_start">Los geht\'s</string>
+    <string name="first_step">Schritt %1$d von %2$d</string>
+    <string name="first_title_language">Sprache</string>
+    <string name="first_title_adapter">Dein Adapter</string>
+    <string name="first_adapter_hint">Stecke deinen OBDLink- oder USB-CAN-Adapter jetzt an bzw. koppel ihn und wähle ihn aus. Du kannst das später auf dem Verbinden-Bildschirm ändern.</string>
+    <string name="first_title_van">Dein Van</string>
+    <string name="first_van_hint">Kilometerstand und Batteriegröße werden beim ersten Verbinden automatisch gelesen.</string>
+    <string name="first_skip">Einrichtung überspringen</string>
 </resources>

@@ -8,7 +8,21 @@ import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import io.github.ev80diag.data.store.Ev80Database
+import io.github.ev80diag.profile.FirstStart
+import io.github.ev80diag.ui.screen.FirstStartScreen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import io.github.ev80diag.profile.ActiveProfile
@@ -43,7 +57,21 @@ class MainActivity : AppCompatActivity() {
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                 }
                 val van by ActiveProfile.flow(this@MainActivity).collectAsState()
-                AppNavGraph(vanName = van?.name ?: getString(io.github.ev80diag.R.string.default_van_name))
+                // first start only on a fresh install; an upgraded install (data already there) never sees it
+                var firstStart by remember { mutableStateOf<Boolean?>(null) }
+                LaunchedEffect(Unit) {
+                    firstStart = withContext(Dispatchers.IO) {
+                        val db = Ev80Database.get(this@MainActivity)
+                        ActiveProfile.current(this@MainActivity)          // makes sure the default van exists
+                        FirstStart.needed(settings.firstStartDone, db.profiles().list(), db.sessions().count(), getString(io.github.ev80diag.R.string.default_van_name))
+                            .also { if (!it) settings.firstStartDone = true }
+                    }
+                }
+                when (firstStart) {
+                    null -> Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+                    true -> FirstStartScreen(onFinished = { firstStart = false }, modifier = Modifier.systemBarsPadding())
+                    false -> AppNavGraph(vanName = van?.name ?: getString(io.github.ev80diag.R.string.default_van_name))
+                }
             }
         }
     }

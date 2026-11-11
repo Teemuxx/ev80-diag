@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ev80diag.R
+import io.github.ev80diag.ui.components.AdapterPicker
 import io.github.ev80diag.pipeline.LinkStatus
 import io.github.ev80diag.service.Recorder
 import io.github.ev80diag.session.PowerState
@@ -164,26 +165,9 @@ fun ConnectScreen(modifier: Modifier = Modifier, onEditVan: (Long) -> Unit = {},
 
         Text(stringResource(R.string.connect_adapter), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
-        AdapterCard(selected = !useUsb, enabled = !connected, onSelect = { useUsb = false },
-            title = stringResource(R.string.adapter_obdlink), subtitle = stringResource(R.string.adapter_full_logging)) {
-            if (!btAllowed) {
-                Text(stringResource(R.string.bt_permission_needed), style = MaterialTheme.typography.bodySmall)
-                OutlinedButton({ requestBluetooth() }) { Text(stringResource(R.string.btn_allow_bluetooth)) }
-            }
-            else if (paired.isEmpty()) Text(stringResource(R.string.adapter_no_paired), style = MaterialTheme.typography.bodySmall)
-            else paired.forEach { d ->
-                Row(Modifier.fillMaxWidth().selectable(address == d.address, enabled = !connected, role = Role.RadioButton) { address = d.address; useUsb = false },
-                    verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(address == d.address, onClick = null, modifier = Modifier.padding(end = 8.dp))
-                    Text(d.name)
-                }
-            }
-        }
-        AdapterCard(selected = useUsb, enabled = !connected, onSelect = { useUsb = true; usbAdapters = vm.usbAdapters() },
-            title = stringResource(R.string.adapter_usb), subtitle = stringResource(R.string.adapter_full_logging)) {
-            Text(usbAdapters.firstOrNull()?.let { stringResource(R.string.adapter_usb_found, it.productName ?: it.deviceName) }
-                ?: stringResource(R.string.adapter_usb_none), style = MaterialTheme.typography.bodySmall)
-        }
+        AdapterPicker(useUsb = useUsb, enabled = !connected, btAllowed = btAllowed, paired = paired, address = address, usbAdapters = usbAdapters,
+            onUseBluetooth = { useUsb = false }, onUseUsb = { useUsb = true; usbAdapters = vm.usbAdapters() },
+            onPickDevice = { address = it; useUsb = false }, onRequestBluetooth = { requestBluetooth() })
 
         if (connected) OutlinedButton({ Recorder.stop(ctx) }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.btn_disconnect)) }
         else Button({ onConnect() }, Modifier.fillMaxWidth(), enabled = if (useUsb) usbAdapters.isNotEmpty() else address != null) {
@@ -227,19 +211,6 @@ fun vanSubtitle(van: ProfileEntity): String {
     val time = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT, java.text.DateFormat.SHORT).format(java.util.Date(seen))
     val odo = van.lastOdoKm?.let { "%,.0f km".format(it) }
     return if (odo == null) stringResource(R.string.van_last_seen, time) else stringResource(R.string.van_odo_last_seen, odo, time)
-}
-
-@Composable
-private fun AdapterCard(selected: Boolean, enabled: Boolean, onSelect: () -> Unit, title: String, subtitle: String, content: @Composable () -> Unit) {
-    Card(Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
-        border = BorderStroke(if (selected) 2.dp else 0.dp, if (selected) MaterialTheme.colorScheme.primary else Color.Transparent),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            content()
-        }
-    }
 }
 
 @Composable

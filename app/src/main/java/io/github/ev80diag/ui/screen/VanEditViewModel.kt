@@ -34,10 +34,11 @@ class VanEditViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun save(name: String, vin: String, notes: String, capacityAh: Float?, done: () -> Unit) {
+    /** The van's stored notes stay as they are (the field is gone from the screen; 0.5). */
+    fun save(name: String, vin: String, capacityAh: Float?, done: () -> Unit) {
         val f = _form.value ?: return
         viewModelScope.launch {
-            VanAdmin.save(getApplication(), f.van.copy(name = name.trim(), vin = vin.trim().ifEmpty { null }, notes = notes.trim().ifEmpty { null }), capacityAh)
+            VanAdmin.save(getApplication(), f.van.copy(name = name.trim(), vin = vin.trim().ifEmpty { null }), capacityAh)
             done()
         }
     }

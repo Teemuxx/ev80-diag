@@ -59,6 +59,10 @@ class AppSettings(private val prefs: SharedPreferences) {
     var activeProfileId: Long
         get() = prefs.getLong("active_profile_id", -1L)
         set(v) = prefs.edit().putLong("active_profile_id", v).apply()
+    /** The first-start flow was shown (or was not needed: an upgraded install). */
+    var firstStartDone: Boolean
+        get() = prefs.getBoolean("first_start_done", false)
+        set(v) = prefs.edit().putBoolean("first_start_done", v).apply()
     var keepScreenOn: Boolean
         get() = prefs.getBoolean("keep_screen_on", true)
         set(v) = prefs.edit().putBoolean("keep_screen_on", v).apply()

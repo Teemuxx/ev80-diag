@@ -29,6 +29,7 @@ interface SessionDao {
     @Insert suspend fun insert(s: SessionEntity): Long
     @Update suspend fun update(s: SessionEntity)
     @Query("SELECT * FROM session WHERE id = :id") suspend fun byId(id: Long): SessionEntity?
+    @Query("SELECT COUNT(*) FROM session") suspend fun count(): Int
     @Query("SELECT * FROM session ORDER BY startMs DESC") fun all(): Flow<List<SessionEntity>>
     @Query("SELECT * FROM session WHERE profileId = :profileId ORDER BY startMs DESC") fun allForProfile(profileId: Long): Flow<List<SessionEntity>>
     @Query("SELECT * FROM session WHERE endMs IS NULL") suspend fun open(): List<SessionEntity>
