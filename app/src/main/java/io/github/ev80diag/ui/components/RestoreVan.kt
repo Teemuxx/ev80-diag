@@ -59,7 +59,12 @@ fun RestoreVanSection(modifier: Modifier = Modifier, onRestored: (RestoreResult.
         scope.launch {
             val r = VanRestore.run(ctx, zip, replace)
             ui = when (r) {
-                is RestoreResult.Ok -> { onRestored(r); RestoreUi.Message(R.string.restore_ok, name, r.sessions) }
+                is RestoreResult.Ok -> {
+                    onRestored(r)
+                    // the van may have been renamed ("Lytee (2)"): say its real name
+                    val shown = withContext(Dispatchers.IO) { Ev80Database.get(ctx).profiles().byId(r.profileId)?.name } ?: name
+                    RestoreUi.Message(R.string.restore_ok, shown, r.sessions)
+                }
                 is RestoreResult.Failed -> RestoreUi.Message(when (r.reason) {
                     RestoreError.NOT_A_BACKUP -> R.string.restore_err_not_backup
                     RestoreError.NEWER_SCHEMA -> R.string.restore_err_newer
