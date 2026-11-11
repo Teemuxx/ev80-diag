@@ -309,6 +309,10 @@ class Pipeline(
                     openId?.let { repo.updateType(it, e.type) }
                     // HV on has neither meter: a drive or charge starts its own from here
                     if (e.type == SessionType.DRIVE && drive == null) { drive = DriveMetrics(); lastDriveSave = e.atMs }
+                    // standing with HV on is always logged; the drive that follows only if the owner logs drives too
+                    if (e.type == SessionType.DRIVE && baseName != null && fullCanLogging() != FullCanLogging.ALWAYS) {
+                        cmds.send(RawCmd.Stop(lastTs)); baseName = null
+                    }
                     if (e.type.isChargeLike() && metrics == null) metrics = ChargeMetrics()
                     openType = e.type
                 }

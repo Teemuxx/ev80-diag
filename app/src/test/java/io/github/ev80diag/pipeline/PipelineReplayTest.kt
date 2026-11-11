@@ -177,6 +177,36 @@ class PipelineReplayTest {
     }
 
     @Test
+    fun hvOn_thenDrive_rawLogStops_whenChargingOnly() = runBlocking {
+        val repo = FakeRepo(); val dir = Files.createTempDirectory("sess").toFile()
+        val t0 = 1_800_000_000_000L
+        val standing = (0 until 300).flatMap { i -> io.github.ev80diag.session.Run.readyInPark(t0 + i * 500L) }        // 150 s READY in P
+        val driveFrom = t0 + 150_000
+        val driving = (0 until 120).flatMap { i -> io.github.ev80diag.session.Run.readyDriving(driveFrom + i * 500L) }  // then 60 s driving
+        val all = standing + driving
+        // paced like a live adapter (a source that dumps 210 s at once lets the raw writer run ahead of the decoder)
+        val paced = object : io.github.ev80diag.transport.CanSource {
+            override val info = io.github.ev80diag.transport.SourceInfo(io.github.ev80diag.transport.SourceKind.STN_BT, "fake", true, 200)
+            override suspend fun run(sink: io.github.ev80diag.transport.FrameSink) {
+                all.chunked(4).forEach { round -> round.forEach(sink::onFrame); kotlinx.coroutines.delay(2) }
+                kotlinx.coroutines.awaitCancellation()
+            }
+        }
+        val p = Pipeline(dir, { FullCanLogging.CHARGING_ONLY }, repo, profileId = 1, replayMode = true)
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            var given = false
+            p.run { if (given) null else { given = true; paced } }
+        }
+        while (p.state.value.framesTotal < all.size - 5) kotlinx.coroutines.delay(20)
+        job.cancelAndJoin()
+        val s = repo.sessions.single()
+        assertEquals(SessionType.DRIVE, s.type)
+        val got = readFrames(s.raw!!)
+        assertTrue("the standing part is kept", got.first().timestamp < driveFrom)
+        assertTrue("raw log runs on into the drive until ${got.last().timestamp - driveFrom} ms", got.last().timestamp < driveFrom + 2_000)
+    }
+
+    @Test
     fun monitor_filledOnlyWhileActive() {
         fun runWith(active: Boolean): Pipeline {
             val p = Pipeline(Files.createTempDirectory("s").toFile(), { FullCanLogging.CHARGING_ONLY }, FakeRepo(), profileId = 1, replayMode = true)
