@@ -18,6 +18,8 @@ class RoomRestoreSink(private val ctx: Context, private val db: Ev80Database) : 
         val id = db.profiles().insert(p.copy(id = 0, createdMs = p.createdMs.takeIf { it > 0 } ?: System.currentTimeMillis()))
         if (capacityAh != null) SocTracker.setCapacity(id, capacityAh)
         prefix = "restored_$id"
+        // until the restore is complete: an app killed meanwhile removes this van on its next start
+        io.github.ev80diag.settings.AppSettings(ctx).restoreInProgressVan = id
         return id
     }
 

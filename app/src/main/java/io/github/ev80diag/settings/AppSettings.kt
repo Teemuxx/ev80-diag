@@ -79,6 +79,10 @@ class AppSettings(private val prefs: SharedPreferences) {
     var dismissedVersion: String?
         get() = prefs.getString("update_dismissed_version", null)
         set(v) = prefs.edit().putString("update_dismissed_version", v).apply()
+    /** The van a restore is writing right now, -1 if none (see VanRestore.recoverAtStart). */
+    var restoreInProgressVan: Long
+        get() = prefs.getLong("restore_in_progress_van", -1L)
+        set(v) = prefs.edit().putLong("restore_in_progress_van", v).apply()
     var keepScreenOn: Boolean
         get() = prefs.getBoolean("keep_screen_on", true)
         set(v) = prefs.edit().putBoolean("keep_screen_on", v).apply()

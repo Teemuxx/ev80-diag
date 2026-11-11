@@ -12,6 +12,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,59 +43,63 @@ import kotlinx.coroutines.withContext
 private sealed interface RestoreUi {
     data object Idle : RestoreUi
     data class Asking(val zip: File, val name: String, val existing: ProfileEntity) : RestoreUi
-    data object Running : RestoreUi
-    data class Message(val res: Int, val arg: String? = null, val count: Int = 0, val error: Boolean = false) : RestoreUi
+    data object Staging : RestoreUi
+    data class Message(val res: Int) : RestoreUi
 }
 
-/** "Restore van from backup": pick the zip, ask what to do when the name is taken, run it with a progress dialog, say how it went. */
+private fun errorRes(e: RestoreError) = when (e) {
+    RestoreError.NOT_A_BACKUP -> R.string.restore_err_not_backup
+    RestoreError.NEWER_SCHEMA -> R.string.restore_err_newer
+    RestoreError.CORRUPT -> R.string.restore_err_corrupt
+    RestoreError.NO_SPACE -> R.string.restore_err_space
+}
+
+/**
+ * "Restore van from backup": pick the zip, ask what to do when the name is taken, run it with a progress dialog, say how it went.
+ * The restore itself runs in [VanRestore]'s own scope, so a rebuilt screen picks up where it was.
+ */
 @Composable
 fun RestoreVanSection(modifier: Modifier = Modifier, onRestored: (RestoreResult.Ok) -> Unit = {}) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var ui by remember { mutableStateOf<RestoreUi>(RestoreUi.Idle) }
+    var startedHere by rememberSaveable { mutableStateOf(false) }
+    val status by VanRestore.status.collectAsState()
     val link = Recorder.state.collectAsState().value.link
     val recording = link != LinkStatus.DISCONNECTED && link != LinkStatus.REFUSED
 
-    fun start(zip: File, name: String, replace: ProfileEntity?) {
-        ui = RestoreUi.Running
-        scope.launch {
-            val r = VanRestore.run(ctx, zip, replace)
-            ui = when (r) {
-                is RestoreResult.Ok -> {
-                    onRestored(r)
-                    // the van may have been renamed ("Lytee (2)"): say its real name
-                    val shown = withContext(Dispatchers.IO) { Ev80Database.get(ctx).profiles().byId(r.profileId)?.name } ?: name
-                    RestoreUi.Message(R.string.restore_ok, shown, r.sessions)
-                }
-                is RestoreResult.Failed -> RestoreUi.Message(when (r.reason) {
-                    RestoreError.NOT_A_BACKUP -> R.string.restore_err_not_backup
-                    RestoreError.NEWER_SCHEMA -> R.string.restore_err_newer
-                    RestoreError.CORRUPT -> R.string.restore_err_corrupt
-                    RestoreError.NO_SPACE -> R.string.restore_err_space
-                }, error = true)
-            }
-        }
+    fun start(zip: File, replace: ProfileEntity?) { ui = RestoreUi.Idle; startedHere = true; VanRestore.start(ctx, zip, replace) }
+
+    LaunchedEffect(status) {
+        val done = status as? VanRestore.Status.Done ?: return@LaunchedEffect
+        val ok = done.result as? RestoreResult.Ok
+        if (startedHere && ok != null) { startedHere = false; onRestored(ok) }
     }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
-        ui = RestoreUi.Running
+        ui = RestoreUi.Staging
         scope.launch {
             val zip = VanRestore.stage(ctx, uri)
             val name = zip?.let { z -> withContext(Dispatchers.IO) { BackupReader.peekName(z) } }
-            if (zip == null || name == null) { VanRestore.discard(ctx); ui = RestoreUi.Message(R.string.restore_err_not_backup, error = true); return@launch }
+            if (zip == null || name == null) { VanRestore.discard(ctx); ui = RestoreUi.Message(R.string.restore_err_not_backup); return@launch }
             val existing = withContext(Dispatchers.IO) { VanRestore.conflict(Ev80Database.get(ctx).profiles().list(), name) }
-            if (existing == null) start(zip, name, null) else ui = RestoreUi.Asking(zip, name, existing)
+            if (existing == null) start(zip, null) else ui = RestoreUi.Asking(zip, name, existing)
         }
     }
 
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        TextButton({ ui = RestoreUi.Idle; picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = ui !is RestoreUi.Running) {
+        val running = status is VanRestore.Status.Running || ui is RestoreUi.Staging
+        TextButton({ ui = RestoreUi.Idle; picker.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }, enabled = !running) {
             Text(stringResource(R.string.restore_button))
         }
-        (ui as? RestoreUi.Message)?.let { m ->
-            Text(if (m.arg != null) stringResource(m.res, m.arg, m.count) else stringResource(m.res),
-                style = MaterialTheme.typography.bodySmall, color = if (m.error) io.github.ev80diag.ui.theme.StatusCritical else MaterialTheme.colorScheme.onSurface)
+        val small = MaterialTheme.typography.bodySmall
+        when {
+            ui is RestoreUi.Message -> Text(stringResource((ui as RestoreUi.Message).res), style = small, color = io.github.ev80diag.ui.theme.StatusCritical)
+            status is VanRestore.Status.Done -> when (val r = (status as VanRestore.Status.Done).result) {
+                is RestoreResult.Ok -> Text(stringResource(R.string.restore_ok, (status as VanRestore.Status.Done).vanName ?: "", r.sessions), style = small)
+                is RestoreResult.Failed -> Text(stringResource(errorRes(r.reason)), style = small, color = io.github.ev80diag.ui.theme.StatusCritical)
+            }
         }
     }
 
@@ -105,13 +111,13 @@ fun RestoreVanSection(modifier: Modifier = Modifier, onRestored: (RestoreResult.
             text = { if (replaceBlocked) Text(stringResource(R.string.restore_disconnect_first)) },
             confirmButton = {
                 Column {
-                    TextButton({ start(a.zip, a.name, a.existing) }, enabled = !replaceBlocked) { Text(stringResource(R.string.restore_replace)) }
-                    TextButton({ start(a.zip, a.name, null) }) { Text(stringResource(R.string.restore_add_new)) }
+                    TextButton({ start(a.zip, a.existing) }, enabled = !replaceBlocked) { Text(stringResource(R.string.restore_replace)) }
+                    TextButton({ start(a.zip, null) }) { Text(stringResource(R.string.restore_add_new)) }
                     TextButton({ VanRestore.discard(ctx); ui = RestoreUi.Idle }) { Text(stringResource(android.R.string.cancel)) }
                 }
             })
     }
-    if (ui is RestoreUi.Running) {
+    if (status is VanRestore.Status.Running || ui is RestoreUi.Staging) {
         // a restore can take minutes: the screen stays on, and the dialog can't be dismissed by accident
         val view = LocalView.current
         DisposableEffect(Unit) { view.keepScreenOn = true; onDispose { view.keepScreenOn = false } }

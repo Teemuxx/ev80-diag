@@ -163,4 +163,14 @@ class BackupReaderTest {
         assertNull(BackupReader.peekName(File(dir, "junk.zip").apply { writeText("x") }))
         assertFalse(tmp.listFiles()!!.isNotEmpty())
     }
+
+    /** Review #2: a cancelled restore (activity gone, app stopping) must not be reported as a damaged backup and cleaned up halfway. */
+    @Test fun cancellation_isPassedOn_notTurnedIntoCorrupt() {
+        val sink = object : RestoreSink by FakeSink(File(dir, "out")) {
+            override suspend fun samples(batch: List<SampleEntity>) = throw kotlinx.coroutines.CancellationException("activity gone")
+        }
+        var thrown: Throwable? = null
+        try { runBlocking { BackupReader.read(backup(), sink, tmp) } } catch (e: Throwable) { thrown = e }
+        assertTrue("got $thrown", thrown is kotlinx.coroutines.CancellationException)
+    }
 }

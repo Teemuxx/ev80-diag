@@ -90,6 +90,8 @@ object BackupReader {
             RestoreResult.Failed(if (noSpace) RestoreError.NO_SPACE else if (profileId == null) RestoreError.NOT_A_BACKUP else RestoreError.CORRUPT, profileId)
         } catch (e: JSONException) {
             RestoreResult.Failed(if (profileId == null) RestoreError.NOT_A_BACKUP else RestoreError.CORRUPT, profileId)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e                            // not a damaged backup: the caller cleans up
         } catch (e: RuntimeException) {       // NumberFormatException, missing fields in a damaged csv
             RestoreResult.Failed(RestoreError.CORRUPT, profileId)
         }

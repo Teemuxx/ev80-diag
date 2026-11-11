@@ -65,6 +65,7 @@ class MainActivity : AppCompatActivity() {
                 LaunchedEffect(Unit) {
                     firstStart = withContext(Dispatchers.IO) {
                         val db = Ev80Database.get(this@MainActivity)
+                        io.github.ev80diag.backup.VanRestore.recoverAtStart(this@MainActivity)   // a restore the app was killed in
                         ActiveProfile.current(this@MainActivity)          // makes sure the default van exists
                         FirstStart.needed(settings.firstStartDone, db.profiles().list(), db.sessions().count(), getString(io.github.ev80diag.R.string.default_van_name))
                             .also { if (!it) settings.firstStartDone = true }
