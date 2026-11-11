@@ -318,4 +318,15 @@
     <string name="mark_hint">What happened? (e.g. range dropped)</string>
     <string name="mark_recent">Recent marks</string>
     <string name="van_switch_confirm">Record this connection as %1$s? What was recorded since connecting moves to %1$s.</string>
+    <string name="restore_button">Restore van from backup</string>
+    <string name="restore_busy">Restoring… this can take a few minutes.</string>
+    <string name="restore_conflict_title">A van named %1$s already exists</string>
+    <string name="restore_replace">Replace it (its data is deleted after the restore)</string>
+    <string name="restore_add_new">Add as new van</string>
+    <string name="restore_disconnect_first">Disconnect first to replace this van.</string>
+    <string name="restore_ok">%1$s restored: %2$d sessions</string>
+    <string name="restore_err_not_backup">This file is not an EV80-diag backup.</string>
+    <string name="restore_err_newer">This backup was made by a newer version of the app. Update the app first.</string>
+    <string name="restore_err_corrupt">The backup is damaged. Nothing was changed.</string>
+    <string name="restore_err_space">Not enough storage space. Nothing was changed.</string>
 </resources>

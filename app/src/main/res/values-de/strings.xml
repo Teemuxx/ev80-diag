@@ -318,4 +318,15 @@
     <string name="mark_hint">Was ist passiert? (z. B. Reichweite gefallen)</string>
     <string name="mark_recent">Letzte Markierungen</string>
     <string name="van_switch_confirm">Diese Verbindung als %1$s aufzeichnen? Was seit dem Verbinden aufgezeichnet wurde, wandert zu %1$s.</string>
+    <string name="restore_button">Van aus Sicherung wiederherstellen</string>
+    <string name="restore_busy">Wird wiederhergestellt… das kann einige Minuten dauern.</string>
+    <string name="restore_conflict_title">Einen Van namens %1$s gibt es schon</string>
+    <string name="restore_replace">Ersetzen (seine Daten werden nach der Wiederherstellung gelöscht)</string>
+    <string name="restore_add_new">Als neuen Van hinzufügen</string>
+    <string name="restore_disconnect_first">Zum Ersetzen zuerst die Verbindung trennen.</string>
+    <string name="restore_ok">%1$s wiederhergestellt: %2$d Aufzeichnungen</string>
+    <string name="restore_err_not_backup">Diese Datei ist keine EV80-diag-Sicherung.</string>
+    <string name="restore_err_newer">Diese Sicherung stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.</string>
+    <string name="restore_err_corrupt">Die Sicherung ist beschädigt. Es wurde nichts geändert.</string>
+    <string name="restore_err_space">Nicht genug Speicherplatz. Es wurde nichts geändert.</string>
 </resources>

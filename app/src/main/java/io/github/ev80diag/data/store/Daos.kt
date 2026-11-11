@@ -56,6 +56,7 @@ interface SessionDao {
 @Dao
 interface SampleDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insert(s: SampleEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAll(list: List<SampleEntity>)
     @Query("SELECT * FROM sample WHERE sessionId = :id ORDER BY tsMs") fun forSession(id: Long): Flow<List<SampleEntity>>
     @Query("SELECT * FROM sample WHERE sessionId = :id ORDER BY tsMs") suspend fun listForSession(id: Long): List<SampleEntity>
     @Query("DELETE FROM sample WHERE sessionId = :id") suspend fun deleteForSession(id: Long)
@@ -67,6 +68,7 @@ interface SampleDao {
 @Dao
 interface CellSnapshotDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(s: CellSnapshotEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertAll(list: List<CellSnapshotEntity>)
     /** One page of the whole history, oldest first, for the profile export (blocking: call it off the main thread). */
     @Query("SELECT * FROM cell_snapshot WHERE profileId = :profileId AND tsMs > :afterTs ORDER BY tsMs LIMIT :limit")
     fun page(profileId: Long, afterTs: Long, limit: Int): List<CellSnapshotEntity>

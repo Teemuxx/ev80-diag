@@ -160,6 +160,7 @@ fun ConnectScreen(modifier: Modifier = Modifier, onEditVan: (Long) -> Unit = {},
                 dismissButton = { TextButton({ confirmVan = null }) { Text(stringResource(android.R.string.cancel)) } })
         }
         TextButton({ onEditVan(0L) }) { Text(stringResource(R.string.van_add)) }
+        io.github.ev80diag.ui.components.RestoreVanSection()
 
         Text(stringResource(R.string.connect_adapter), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
 
