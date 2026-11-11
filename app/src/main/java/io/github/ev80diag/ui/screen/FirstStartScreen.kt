@@ -111,7 +111,8 @@ fun FirstStartScreen(onFinished: () -> Unit, modifier: Modifier = Modifier, vm: 
                     // the empty default van made at install is replaced by the restored one
                     scope.launch {
                         val db = Ev80Database.get(ctx)
-                        val empty = db.profiles().list().filter { it.id != r.profileId && it.name == ctx.getString(R.string.default_van_name) }
+                        val defaults = io.github.ev80diag.profile.FirstStart.defaultNames(ctx)
+                        val empty = db.profiles().list().filter { it.id != r.profileId && it.name in defaults && db.sessions().listForProfile(it.id).isEmpty() }
                         ActiveProfile.set(ctx, r.profileId)
                         empty.forEach { VanAdmin.delete(ctx, it.id) }
                         settings.firstStartDone = true
