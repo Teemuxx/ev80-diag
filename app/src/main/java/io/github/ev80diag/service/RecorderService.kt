@@ -74,7 +74,7 @@ class RecorderService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {     // these two come by startService, never need the foreground promotion
             Recorder.ACTION_STOP -> { stopRecording(); stopSelf(); return START_NOT_STICKY }
-            Recorder.ACTION_MARK -> { pipeline?.mark(intent.getStringExtra(Recorder.EXTRA_TEXT).orEmpty()); return START_STICKY }
+            Recorder.ACTION_MARK -> { pipeline?.mark(intent.getStringExtra(Recorder.EXTRA_TEXT).orEmpty(), intent.getStringExtra(Recorder.EXTRA_PHOTO)); return START_STICKY }
             Recorder.ACTION_CHOOSE_PROFILE -> {
                 val id = intent.getLongExtra(Recorder.EXTRA_PROFILE_ID, -1L)
                 if (id > 0) pipeline.takeIf { !replaying }?.chooseProfile(id) ?: ActiveProfile.set(this, id)

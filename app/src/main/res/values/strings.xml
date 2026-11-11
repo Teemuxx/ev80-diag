@@ -329,4 +329,7 @@
     <string name="restore_err_newer">This backup was made by a newer version of the app. Update the app first.</string>
     <string name="restore_err_corrupt">The backup is damaged. Nothing was changed.</string>
     <string name="restore_err_space">Not enough storage space. Nothing was changed.</string>
+    <string name="mark_photo_add">Add dash photo</string>
+    <string name="mark_photo_retake">Take another photo</string>
+    <string name="mark_photo_remove">Remove photo</string>
 </resources>

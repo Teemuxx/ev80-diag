@@ -329,4 +329,7 @@
     <string name="restore_err_newer">Diese Sicherung stammt von einer neueren App-Version. Bitte zuerst die App aktualisieren.</string>
     <string name="restore_err_corrupt">Die Sicherung ist beschädigt. Es wurde nichts geändert.</string>
     <string name="restore_err_space">Nicht genug Speicherplatz. Es wurde nichts geändert.</string>
+    <string name="mark_photo_add">Foto vom Display hinzufügen</string>
+    <string name="mark_photo_retake">Neues Foto aufnehmen</string>
+    <string name="mark_photo_remove">Foto entfernen</string>
 </resources>

@@ -104,7 +104,7 @@ class Pipeline(
     /** Owner input for the decode consumer, so it is ordered with the frames. */
     private sealed interface Ctl {
         data class Choose(val profileId: Long) : Ctl
-        data class Mark(val tsMs: Long, val text: String) : Ctl
+        data class Mark(val tsMs: Long, val text: String, val photoPath: String? = null) : Ctl
     }
 
     /**
@@ -119,7 +119,7 @@ class Pipeline(
     private fun post(c: Ctl) { ctl.add(c); wake?.trySend(clock()) }
 
     /** Saves a timestamped note (database, and the open session's marks file when there is a raw log). */
-    fun mark(text: String) = post(Ctl.Mark(clock(), text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim()))
+    fun mark(text: String, photoPath: String? = null) = post(Ctl.Mark(clock(), text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim(), photoPath))
 
     /** The owner's answer to [ProfileEvent.Ask], an Undo of [ProfileEvent.Switched], or a tap on another van. */
     fun chooseProfile(id: Long) = post(Ctl.Choose(id))
@@ -403,8 +403,9 @@ class Pipeline(
                     publish(lastTs, force = true)
                 }
                 is Ctl.Mark -> {
-                    repo.addMark(MarkEntity(profileId = _profileId.value, sessionId = openId, tsMs = c.tsMs, text = c.text))
-                    cmds.send(RawCmd.Mark(c.tsMs, c.text))
+                    repo.addMark(MarkEntity(profileId = _profileId.value, sessionId = openId, tsMs = c.tsMs, text = c.text, photoPath = c.photoPath))
+                    // laptop tools read the .marks file: name the photo there too
+                    cmds.send(RawCmd.Mark(c.tsMs, c.photoPath?.let { "${c.text} [photo ${File(it).name}]" } ?: c.text))
                 }
             }
         }

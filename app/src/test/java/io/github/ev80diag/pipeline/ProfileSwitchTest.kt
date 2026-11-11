@@ -142,6 +142,13 @@ class ProfileSwitchTest {
         assertEquals("plugged in", m.text); assertEquals(1L, m.sessionId); assertEquals(1L, m.profileId)
     }
 
+    @Test fun markWithPhoto_saved() {
+        val repo = FakeRepo()
+        run("et_terra54_start.log.gz", repo, onSession = { it.mark("dash", "/f/photos/m.jpg") })
+        val m = repo.marks.single()
+        assertEquals("dash", m.text); assertEquals("/f/photos/m.jpg", m.photoPath)
+    }
+
     @Test fun mark_withoutSession() {
         val repo = FakeRepo()
         val feed = RecordingFeed()

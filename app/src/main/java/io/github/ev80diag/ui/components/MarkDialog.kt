@@ -1,5 +1,22 @@
 package io.github.ev80diag.ui.components
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.content.FileProvider
+import io.github.ev80diag.export.PhotoScaler
+import java.io.File
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,23 +52,54 @@ import kotlinx.coroutines.flow.flowOf
 fun MarkDialog(onDismiss: () -> Unit) {
     val ctx = LocalContext.current
     var text by rememberSaveable { mutableStateOf("") }
+    // the camera app writes into a temp file; the shrunk copy is what the mark keeps
+    var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingTmp by rememberSaveable { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+    val camera = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { ok ->
+        val tmp = pendingTmp?.let(::File) ?: return@rememberLauncherForActivityResult
+        pendingTmp = null
+        scope.launch {
+            withContext(Dispatchers.IO) {
+                val shot = PhotoCapture.decide(ok, tmp)
+                val dst = PhotoCapture.finalFile(ctx, System.currentTimeMillis())
+                if (shot != null && PhotoScaler.shrink(shot, dst)) { photo?.let { File(it).delete() }; photo = dst.path }
+                tmp.delete()
+            }
+        }
+    }
+    fun dismiss() { photo?.let { File(it).delete() }; onDismiss() }          // cancelled: no orphan photo stays behind
     val recent by remember {
         ActiveProfile.flow(ctx).flatMapLatest { p -> if (p == null) flowOf(emptyList()) else Ev80Database.get(ctx).marks().recent(p.id, 5) }
     }.collectAsState(emptyList())
     val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = ::dismiss,
         title = { Text(stringResource(R.string.mark_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlinedTextField(text, { text = it }, placeholder = { Text(stringResource(R.string.mark_hint)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                photo?.let { path ->
+                    val thumb by produceState<ImageBitmap?>(null, path) {
+                        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = 4 })?.asImageBitmap() }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        thumb?.let { Image(it, null, Modifier.height(72.dp)) }
+                        TextButton({ File(path).delete(); photo = null }) { Text(stringResource(R.string.mark_photo_remove)) }
+                    }
+                }
+                TextButton({
+                    val tmp = PhotoCapture.tempFile(ctx, System.currentTimeMillis())
+                    pendingTmp = tmp.path
+                    camera.launch(FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", tmp))
+                }) { Text(stringResource(if (photo == null) R.string.mark_photo_add else R.string.mark_photo_retake)) }
                 if (recent.isNotEmpty()) {
                     Text(stringResource(R.string.mark_recent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    recent.forEach { m -> Text("${time.format(Date(m.tsMs))}  ${m.text}", style = MaterialTheme.typography.bodySmall) }
+                    recent.forEach { m -> Text("${time.format(Date(m.tsMs))}  ${m.text}" + if (m.photoPath != null) "  \uD83D\uDCF7" else "", style = MaterialTheme.typography.bodySmall) }
                 }
             }
         },
-        confirmButton = { TextButton({ Recorder.mark(ctx, text.trim()); onDismiss() }, enabled = text.isNotBlank()) { Text(stringResource(R.string.btn_save)) } },
-        dismissButton = { TextButton(onDismiss) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = { TextButton({ Recorder.mark(ctx, text.trim(), photo); onDismiss() }, enabled = text.isNotBlank()) { Text(stringResource(R.string.btn_save)) } },
+        dismissButton = { TextButton(::dismiss) { Text(stringResource(android.R.string.cancel)) } },
     )
 }
