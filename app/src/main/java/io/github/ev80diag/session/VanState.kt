@@ -50,7 +50,9 @@ class VanStateTracker {
             bmsFresh && bmsState == BMS_COMPLETE -> PowerState.CHARGE_COMPLETE
             bmsFresh && bmsState == BMS_STOPPED -> PowerState.STOPPED_BY_BMS
             driveFresh -> if (hvFlags and HV_CONTACTORS != 0 && dcLinkV > READY_DC_LINK_V) PowerState.READY else PowerState.ON
-            bmsFresh -> PowerState.PLUGGED
+            // plugged in = the BMS still talks after the drive side went quiet. At key-off everything stops at once and the
+            // BMS only *looks* fresh for 3 s longer: that silence keeps the last state (review 2026-11-11, phantom attempts)
+            bmsFresh && (lastDrive == Long.MIN_VALUE || lastBms - lastDrive > DRIVE_FRESH_MS) -> PowerState.PLUGGED
             else -> held                                   // a short silence (wake/sleep) keeps the last state
         }
         held = power

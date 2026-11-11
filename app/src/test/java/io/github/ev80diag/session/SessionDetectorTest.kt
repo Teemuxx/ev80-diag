@@ -183,4 +183,33 @@ class SessionDetectorTest {
         for (i in 0 until 100) r.feed(Run.bms("15", t + i * 200L))   // charging resumes
         assertTrue(r.eventsOf<SessionEvent.Started>().none { (it.second as SessionEvent.Started).type == SessionType.HV_ON })
     }
+
+    /** Key-off as the live pipeline sees it: the frames stop and a tick arrives every second. */
+    private fun Run.silenceWithTicks(from: Long, seconds: Int) { for (k in 1..seconds) tick(from + k * 1000L) }
+
+    private fun readyInParkWithBms(ts: Long) = Run.readyInPark(ts) + Run.bms("0D", ts)
+
+    @Test fun hvOn_keyOff_endsAsHvOn_notAsAttempt() {
+        val r = Run()
+        val t = r.feedFor(t0, 130, ::readyInParkWithBms)
+        r.silenceWithTicks(t, 200)
+        assertTrue("no type change at key-off: ${r.eventsOf<SessionEvent.TypeChanged>()}", r.eventsOf<SessionEvent.TypeChanged>().isEmpty())
+        val ended = r.eventsOf<SessionEvent.Ended>().single().second as SessionEvent.Ended
+        assertEquals(SessionOutcome.ENDED, ended.outcome)
+    }
+
+    @Test fun drive_keyOff_startsNoPhantomAttempt() {
+        val r = Run()
+        val t = r.feedFor(t0, 30, { ts -> Run.readyDriving(ts) + Run.bms("0D", ts) })
+        r.silenceWithTicks(t, 200)
+        assertEquals(listOf(SessionType.DRIVE), r.eventsOf<SessionEvent.Started>().map { (it.second as SessionEvent.Started).type })
+    }
+
+    @Test fun bmsAloneAfterKeyOff_isStillPlugged() {
+        // the AC plug-in case: drive side goes quiet, the BMS keeps talking
+        val r = Run()
+        val t = r.feedFor(t0, 10, { ts -> Run.ignitionOn(ts) + Run.bms("0D", ts) })
+        for (i in 0 until 100) r.feed(Run.bms("06", t + i * 200L))
+        assertEquals(SessionType.CHARGE_ATTEMPT, (r.eventsOf<SessionEvent.Started>().single().second as SessionEvent.Started).type)
+    }
 }
