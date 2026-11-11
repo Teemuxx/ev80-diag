@@ -33,14 +33,14 @@ object UpdateChecker {
     /** Asks GitHub if a check is due (or [force]d, e.g. right after switching it on), stores the answer and updates [available]. */
     suspend fun refresh(ctx: Context, force: Boolean = false) {
         val s = AppSettings(ctx)
-        val now = System.currentTimeMillis()
-        if (s.updateCheck && (force || UpdateCheck.due(true, s.lastUpdateCheckMs, now))) {
-            val release = withContext(Dispatchers.IO) { fetch() }
-            if (release != null) {
-                s.updateLatestVersion = release.version; s.updateLatestUrl = release.url; s.lastUpdateCheckMs = now
-                DebugLog.log("update check: latest release ${release.version}")
-            } else DebugLog.log("update check: no release found")
+        val store = object : UpdateCheck.Store {
+            override var lastCheckMs by s::lastUpdateCheckMs
+            override var latestVersion by s::updateLatestVersion
+            override var latestUrl by s::updateLatestUrl
         }
+        var asked = false
+        val release = UpdateCheck.refresh(s.updateCheck, store, System.currentTimeMillis(), force) { asked = true; withContext(Dispatchers.IO) { fetch() } }
+        if (asked) DebugLog.log(if (release != null) "update check: latest release ${release.version}" else "update check: no release found")
         evaluate(ctx)
     }
 

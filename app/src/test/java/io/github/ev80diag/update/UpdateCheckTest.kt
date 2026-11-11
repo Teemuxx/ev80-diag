@@ -49,4 +49,27 @@ class UpdateCheckTest {
     }
 
     @Test fun defaultSetting_isOff() = assertFalse(AppSettings.UPDATE_CHECK_DEFAULT)
+
+    private class Store(override var lastCheckMs: Long = 0, override var latestVersion: String? = null, override var latestUrl: String? = null) : UpdateCheck.Store
+
+    /** Review #7: with no release yet (404) every app start asked GitHub again; at most once a day, whatever the answer. */
+    @Test fun failedCheck_countsAsChecked() = kotlinx.coroutines.runBlocking {
+        val store = Store(); var calls = 0
+        UpdateCheck.refresh(true, store, nowMs = 5 * UpdateCheck.DAY_MS, force = false) { calls++; null }
+        assertEquals(5 * UpdateCheck.DAY_MS, store.lastCheckMs)
+        UpdateCheck.refresh(true, store, nowMs = 5 * UpdateCheck.DAY_MS + 3_600_000, force = false) { calls++; null }
+        assertEquals("no second request within a day", 1, calls)
+    }
+
+    @Test fun successfulCheck_storesTheRelease() = kotlinx.coroutines.runBlocking {
+        val store = Store()
+        UpdateCheck.refresh(true, store, nowMs = UpdateCheck.DAY_MS, force = false) { Release("0.6.0", "https://github.com/x") }
+        assertEquals("0.6.0", store.latestVersion); assertEquals("https://github.com/x", store.latestUrl)
+    }
+
+    @Test fun off_neverAsks() = kotlinx.coroutines.runBlocking {
+        var calls = 0
+        UpdateCheck.refresh(false, Store(), nowMs = 10 * UpdateCheck.DAY_MS, force = true) { calls++; null }
+        assertEquals(0, calls)
+    }
 }

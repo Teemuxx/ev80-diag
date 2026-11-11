@@ -39,4 +39,19 @@ object UpdateCheck {
         if (latestVersion == null || latestUrl == null || latestVersion == dismissed) return null
         return if (isNewer(current, latestVersion)) Release(latestVersion, latestUrl) else null
     }
+
+    /** Where the last check's time and answer are kept (AppSettings in the app). */
+    interface Store { var lastCheckMs: Long; var latestVersion: String?; var latestUrl: String? }
+
+    /**
+     * Asks [fetch] when [enabled] and a day has passed (or [force]d, right after switching it on). Every attempt counts,
+     * also one with no answer: GitHub is asked at most once a day.
+     */
+    suspend fun refresh(enabled: Boolean, store: Store, nowMs: Long, force: Boolean, fetch: suspend () -> Release?): Release? {
+        if (!enabled || !(force || due(true, store.lastCheckMs, nowMs))) return null
+        store.lastCheckMs = nowMs
+        val r = fetch() ?: return null
+        store.latestVersion = r.version; store.latestUrl = r.url
+        return r
+    }
 }
