@@ -12,6 +12,11 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.TextButton
+import io.github.ev80diag.profile.SessionAdmin
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Error
@@ -69,6 +74,7 @@ fun ExportDebugScreen(modifier: Modifier = Modifier, vm: ExportDebugViewModel = 
     var format by remember { mutableStateOf(ExportFormat.BUNDLE) }
     var failed by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
+    var deleting by remember { mutableStateOf<SessionEntity?>(null) }
     val profileName by vm.profileName.collectAsState()
     var logLines by remember { mutableStateOf(emptyList<String>()) }
     LaunchedEffect(state.framesTotal / 2000) { logLines = withContext(Dispatchers.IO) { DebugLog.tail(200) } }
@@ -77,7 +83,8 @@ fun ExportDebugScreen(modifier: Modifier = Modifier, vm: ExportDebugViewModel = 
         Heading(R.string.export_sessions)
         if (sessions.isEmpty()) Text(stringResource(R.string.export_none))
         sessions.take(50).forEach { s ->
-            SessionRow(s) { scope.launch { failed = !shareSession(ctx, s.id, format) } }
+            SessionRow(s, canDelete = SessionAdmin.canDelete(s, state.session?.id),
+                onShare = { scope.launch { failed = !shareSession(ctx, s.id, format) } }, onDelete = { deleting = s })
         }
         // everything recorded for this van in one zip: every session's bundle, a session list and all cell snapshots
         if (sessions.isNotEmpty()) OutlinedButton({
@@ -115,10 +122,17 @@ fun ExportDebugScreen(modifier: Modifier = Modifier, vm: ExportDebugViewModel = 
             }
         }, Modifier.fillMaxWidth()) { Text(stringResource(R.string.btn_send_debug)) }
     }
+    deleting?.let { s ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            title = { Text(stringResource(R.string.session_delete)) },
+            text = { Text(stringResource(R.string.session_delete_q)) },
+            confirmButton = { TextButton({ deleting = null; scope.launch { SessionAdmin.delete(ctx, s.id, state.session?.id) } }) { Text(stringResource(R.string.van_delete_confirm), color = StatusCritical) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(stringResource(android.R.string.cancel)) } })
+    }
 }
 
 @Composable
-private fun SessionRow(s: SessionEntity, onShare: () -> Unit) {
+private fun SessionRow(s: SessionEntity, canDelete: Boolean, onShare: () -> Unit, onDelete: () -> Unit) {
     val failed = s.outcome == "STOPPED_BY_BMS" || s.outcome == "NO_CHARGE"
     val typeRes = sessionTypeLabel(s.type)
     val outcomeRes = outcomeLabel(s.outcome)
@@ -137,18 +151,19 @@ private fun SessionRow(s: SessionEntity, onShare: () -> Unit) {
             }
         }
         OutlinedButton(onShare) { Text(stringResource(R.string.btn_share)) }
+        if (canDelete) IconButton(onDelete) { Icon(Icons.Filled.Delete, stringResource(R.string.session_delete)) }
     }
 }
 
 @Composable
 private fun Heading(res: Int) = Text(stringResource(res), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
 
-/** How a session ended, as shown to the user; null while it is still running. */
 internal fun sessionTypeLabel(type: String): Int = when (type) {
     "CHARGE_DC" -> R.string.session_charge_dc; "CHARGE_AC" -> R.string.session_charge_ac
     "CHARGE_ATTEMPT" -> R.string.session_charge_attempt; "HV_ON" -> R.string.session_hv_on; else -> R.string.session_drive
 }
 
+/** How a session ended, as shown to the user; null while it is still running. */
 internal fun outcomeLabel(outcome: String?): Int? = when (outcome) {
     "COMPLETE" -> R.string.outcome_complete; "STOPPED_BY_BMS" -> R.string.outcome_stopped
     "NO_CHARGE" -> R.string.outcome_no_charge; "ENDED" -> R.string.outcome_ended

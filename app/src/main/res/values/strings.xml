@@ -164,6 +164,8 @@
     <string name="session_charge_dc">DC charge</string>
     <string name="session_charge_ac">AC charge</string>
     <string name="session_charge_attempt">Charge attempt</string>
+    <string name="session_delete">Delete session</string>
+    <string name="session_delete_q">Delete this session? Its raw log, samples and marks are removed. The cell history stays.</string>
     <string name="session_hv_on">HV on (standing)</string>
     <string name="session_drive">Drive</string>
     <string name="outcome_complete">complete</string>

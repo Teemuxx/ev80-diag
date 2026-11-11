@@ -8,8 +8,8 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [ProfileEntity::class, SessionEntity::class, SampleEntity::class, CellSnapshotEntity::class, MarkEntity::class],
-    version = 3, exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4, exportSchema = true,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class Ev80Database : RoomDatabase() {
     abstract fun profiles(): ProfileDao

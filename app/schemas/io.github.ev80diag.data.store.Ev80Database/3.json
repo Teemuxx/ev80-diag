@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 3,
-    "identityHash": "63a5119c054357d49a551bbe58836423",
+    "identityHash": "734f5041d8a21e9295e5bc2d26dd0054",
     "entities": [
       {
         "tableName": "profile",
@@ -304,7 +304,7 @@
       },
       {
         "tableName": "mark",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileId` INTEGER NOT NULL, `sessionId` INTEGER, `tsMs` INTEGER NOT NULL, `text` TEXT NOT NULL)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `profileId` INTEGER NOT NULL, `sessionId` INTEGER, `tsMs` INTEGER NOT NULL, `text` TEXT NOT NULL, `photoPath` TEXT DEFAULT NULL)",
         "fields": [
           {
             "fieldPath": "id",
@@ -334,6 +334,12 @@
             "columnName": "text",
             "affinity": "TEXT",
             "notNull": true
+          },
+          {
+            "fieldPath": "photoPath",
+            "columnName": "photoPath",
+            "affinity": "TEXT",
+            "defaultValue": "NULL"
           }
         ],
         "primaryKey": {
@@ -366,7 +372,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '63a5119c054357d49a551bbe58836423')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '734f5041d8a21e9295e5bc2d26dd0054')"
     ]
   }
 }

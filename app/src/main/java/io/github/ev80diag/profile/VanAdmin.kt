@@ -1,6 +1,7 @@
 package io.github.ev80diag.profile
 
 import android.content.Context
+import androidx.room.withTransaction
 import io.github.ev80diag.DebugLog
 import io.github.ev80diag.calc.SocTracker
 import io.github.ev80diag.data.store.Ev80Database
@@ -33,12 +34,15 @@ object VanAdmin {
         if (others.isEmpty()) return@withContext false
         if (ActiveProfile.flow(ctx).value?.id == id) ActiveProfile.set(ctx, others.first().id)
         val sessions = db.sessions().listForProfile(id)
-        sessions.forEach { s -> listOfNotNull(s.rawLogPath, s.marksPath).forEach { File(it).delete() } }
-        db.samples().deleteForProfile(id)       // before the sessions: it finds the samples through them
-        db.sessions().deleteForProfile(id)
-        db.cellSnapshots().deleteForProfile(id)
-        db.marks().deleteForProfile(id)
-        db.profiles().delete(id)
+        val files = sessions.flatMap { s -> listOfNotNull(s.rawLogPath, s.marksPath) } + db.marks().listForProfile(id).mapNotNull { it.photoPath }
+        db.withTransaction {                    // all or nothing; the files go after the commit
+            db.samples().deleteForProfile(id)       // before the sessions: it finds the samples through them
+            db.sessions().deleteForProfile(id)
+            db.cellSnapshots().deleteForProfile(id)
+            db.marks().deleteForProfile(id)
+            db.profiles().delete(id)
+        }
+        files.forEach { File(it).delete() }
         SocTracker.delete(id)
         DebugLog.log("van $id deleted (${sessions.size} sessions)")
         true

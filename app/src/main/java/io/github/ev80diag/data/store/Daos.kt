@@ -96,4 +96,5 @@ interface MarkDao {
     @Query("UPDATE mark SET profileId = :to WHERE profileId = :from AND tsMs >= :sinceMs")
     suspend fun moveToProfile(from: Long, to: Long, sinceMs: Long)
     @Query("DELETE FROM mark WHERE profileId = :profileId") suspend fun deleteForProfile(profileId: Long)
+    @Query("DELETE FROM mark WHERE sessionId = :sessionId") suspend fun deleteForSession(sessionId: Long)
 }

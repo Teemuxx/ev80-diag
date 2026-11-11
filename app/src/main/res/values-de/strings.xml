@@ -164,6 +164,8 @@
     <string name="session_charge_dc">DC-Ladung</string>
     <string name="session_charge_ac">AC-Ladung</string>
     <string name="session_charge_attempt">Ladeversuch</string>
+    <string name="session_delete">Aufzeichnung löschen</string>
+    <string name="session_delete_q">Diese Aufzeichnung löschen? Rohlog, Messwerte und Markierungen werden entfernt. Der Zellverlauf bleibt.</string>
     <string name="session_hv_on">HV an (Stand)</string>
     <string name="session_drive">Fahrt</string>
     <string name="outcome_complete">abgeschlossen</string>

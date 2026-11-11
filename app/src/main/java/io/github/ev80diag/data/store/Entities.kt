@@ -26,6 +26,8 @@ data class MarkEntity(
     val sessionId: Long?,
     val tsMs: Long,
     val text: String,
+    /** A photo of the dash taken with the mark (file in filesDir/photos). */
+    @ColumnInfo(defaultValue = "NULL") val photoPath: String? = null,
 )
 
 /** [type]/[outcome] hold the names of session.SessionType / SessionOutcome. */
