@@ -36,7 +36,7 @@ class ChargingViewModel(app: Application) : AndroidViewModel(app) {
     private val db = Ev80Database.get(app)
     private val settings = AppSettings(app)
 
-    private val activeId = Recorder.state.map { s -> s.session?.takeIf { it.type != SessionType.DRIVE }?.id }.distinctUntilChanged()
+    private val activeId = Recorder.state.map { s -> s.session?.takeIf { it.type.isChargeLike() }?.id }.distinctUntilChanged()
 
     /** The running charge/attempt, or else the one recorded last (by id: a replayed old log is older by start time). */
     private val shown = combine(activeId, ActiveProfile.sessions(app)) { id, sessions ->

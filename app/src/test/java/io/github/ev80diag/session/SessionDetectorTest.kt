@@ -115,4 +115,72 @@ class SessionDetectorTest {
         assertEquals(1, ev.size)
         assertTrue(ev[0] is SessionEvent.Ended)
     }
+
+    private val t0 = 2_000_000L
+
+    @Test
+    fun readyInPark_2min_startsHvOn_backdated() {
+        val r = Run()
+        r.feedFor(t0, 130, Run::readyInPark)
+        val (at, ev) = r.eventsOf<SessionEvent.Started>().single()
+        ev as SessionEvent.Started
+        assertEquals(SessionType.HV_ON, ev.type)
+        assertEquals(t0, ev.startMs)
+        assertTrue("started at $at", at >= t0 + 120_000)
+    }
+
+    @Test
+    fun shortReadyInPark_noSession() {
+        val r = Run()
+        val t = r.feedFor(t0, 90, Run::readyInPark)
+        r.feedFor(t, 60, Run::ignitionOn)
+        assertTrue(r.eventsOf<SessionEvent.Started>().isEmpty())
+    }
+
+    @Test
+    fun hvOn_thenDrive_becomesDrive() {
+        val r = Run()
+        val t = r.feedFor(t0, 130, Run::readyInPark)
+        r.feedFor(t, 10, Run::readyDriving)
+        assertEquals(1, r.eventsOf<SessionEvent.Started>().size)
+        assertEquals(SessionType.DRIVE, (r.eventsOf<SessionEvent.TypeChanged>().single().second as SessionEvent.TypeChanged).type)
+        assertTrue(r.eventsOf<SessionEvent.Ended>().isEmpty())
+    }
+
+    @Test
+    fun hvOn_endsAfter60sNotReady() {
+        val r = Run()
+        val t = r.feedFor(t0, 130, Run::readyInPark)
+        r.feedFor(t, 61, Run::ignitionOn)
+        val ended = r.eventsOf<SessionEvent.Ended>().single().second as SessionEvent.Ended
+        assertEquals(SessionOutcome.ENDED, ended.outcome)
+        assertTrue("ended at ${ended.endMs}", ended.endMs in t - 500..t + 500)
+    }
+
+    @Test
+    fun hvOn_thenAcCharge_becomesCharge() {
+        val r = Run()
+        val t = r.feedFor(t0, 130, Run::readyInPark)
+        for (i in 0 until 10) r.feed(Run.bms("15", t + i * 200L))
+        assertEquals(SessionType.CHARGE_AC, (r.eventsOf<SessionEvent.TypeChanged>().single().second as SessionEvent.TypeChanged).type)
+        assertEquals(1, r.eventsOf<SessionEvent.Started>().size)
+    }
+
+    @Test
+    fun hvOn_thenPlugged_becomesAttempt() {
+        val r = Run()
+        val t = r.feedFor(t0, 130, Run::readyInPark)
+        for (i in 0 until 100) r.feed(Run.bms("06", t + i * 200L))       // 20 s of BMS only
+        assertEquals(SessionType.CHARGE_ATTEMPT, (r.eventsOf<SessionEvent.TypeChanged>().single().second as SessionEvent.TypeChanged).type)
+    }
+
+    @Test
+    fun acPauseInsideCharge_noHvOn() {
+        val r = Run()
+        var t = t0
+        for (i in 0 until 100) r.feed(Run.bms("15", t + i * 200L)); t += 20_000
+        t = r.feedFor(t, 100, Run::readyInPark)                     // 100 s pause: READY in P, no 0x200
+        for (i in 0 until 100) r.feed(Run.bms("15", t + i * 200L))   // charging resumes
+        assertTrue(r.eventsOf<SessionEvent.Started>().none { (it.second as SessionEvent.Started).type == SessionType.HV_ON })
+    }
 }

@@ -32,12 +32,29 @@ class Run {
     }
 
     fun feedAll(frames: List<CanFrame>) = frames.forEach { feed(it) }
+
+    /** [round] every 500 ms from [fromMs] for [seconds]; returns the time after the last round. */
+    fun feedFor(fromMs: Long, seconds: Int, round: (Long) -> List<CanFrame>): Long {
+        var t = fromMs
+        while (t < fromMs + seconds * 1000L) { feedAll(round(t)); t += 500L }
+        return t
+    }
     fun stateAt(tsMs: Long): VanState = states.last { it.first <= tsMs }.second
     inline fun <reified T : SessionEvent> eventsOf() = events.filter { it.second is T }
 
     companion object {
         fun fixture(name: String) = Run().also { it.feedAll(TestLogs.load(name)) }
         fun bms(state: String, ts: Long) = frame(0x200, state + "00006404010000".substring(0, 14), ts)
+        /** Ignition on, high voltage off: drive side alive, contactors open. */
+        fun ignitionOn(ts: Long) = listOf(
+            frame(0x300, "0000000000000000", ts), frame(0x580, "0001000000000000", ts),
+            frame(0x301, "0000000000000000", ts), frame(0x230, "0800000000000000", ts),
+        )
+        /** READY, gear D. */
+        fun readyDriving(ts: Long) = listOf(
+            frame(0x300, "0000000000000000", ts), frame(0x580, "0005000000000000", ts),
+            frame(0x301, "720D000000000000", ts), frame(0x230, "0500000000000000", ts),
+        )
         /** One round of the frames that make READY with the gear in P: drive side, contactors, 344 V DC link, gear. */
         fun readyInPark(ts: Long) = listOf(
             frame(0x300, "0000000000000000", ts), frame(0x580, "0005000000000000", ts),

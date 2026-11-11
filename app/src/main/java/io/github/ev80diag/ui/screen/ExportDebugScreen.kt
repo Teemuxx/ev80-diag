@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.DirectionsCar
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.Icon
@@ -119,10 +120,7 @@ fun ExportDebugScreen(modifier: Modifier = Modifier, vm: ExportDebugViewModel = 
 @Composable
 private fun SessionRow(s: SessionEntity, onShare: () -> Unit) {
     val failed = s.outcome == "STOPPED_BY_BMS" || s.outcome == "NO_CHARGE"
-    val typeRes = when (s.type) {
-        "CHARGE_DC" -> R.string.session_charge_dc; "CHARGE_AC" -> R.string.session_charge_ac
-        "CHARGE_ATTEMPT" -> R.string.session_charge_attempt; else -> R.string.session_drive
-    }
+    val typeRes = sessionTypeLabel(s.type)
     val outcomeRes = outcomeLabel(s.outcome)
     val date = remember(s.startMs) { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(s.startMs)) }
     val minutes = ((s.endMs ?: System.currentTimeMillis()) - s.startMs) / 60_000
@@ -130,7 +128,7 @@ private fun SessionRow(s: SessionEntity, onShare: () -> Unit) {
     val ctx = LocalContext.current
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
-            Icon(when { failed -> Icons.Filled.Error; s.type == "DRIVE" -> Icons.Filled.DirectionsCar; else -> Icons.Filled.BatteryChargingFull }, null,
+            Icon(when { failed -> Icons.Filled.Error; s.type == "DRIVE" -> Icons.Filled.DirectionsCar; s.type == "HV_ON" -> Icons.Filled.Bolt; else -> Icons.Filled.BatteryChargingFull }, null,
                 tint = if (failed) StatusCritical else MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
             Column {
                 Text("$date · ${stringResource(typeRes)}" + (s.chargerName?.let { " · $it" } ?: ""), fontSize = 14.sp)
@@ -146,6 +144,11 @@ private fun SessionRow(s: SessionEntity, onShare: () -> Unit) {
 private fun Heading(res: Int) = Text(stringResource(res), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 12.dp))
 
 /** How a session ended, as shown to the user; null while it is still running. */
+internal fun sessionTypeLabel(type: String): Int = when (type) {
+    "CHARGE_DC" -> R.string.session_charge_dc; "CHARGE_AC" -> R.string.session_charge_ac
+    "CHARGE_ATTEMPT" -> R.string.session_charge_attempt; "HV_ON" -> R.string.session_hv_on; else -> R.string.session_drive
+}
+
 internal fun outcomeLabel(outcome: String?): Int? = when (outcome) {
     "COMPLETE" -> R.string.outcome_complete; "STOPPED_BY_BMS" -> R.string.outcome_stopped
     "NO_CHARGE" -> R.string.outcome_no_charge; "ENDED" -> R.string.outcome_ended

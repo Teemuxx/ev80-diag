@@ -154,6 +154,29 @@ class PipelineReplayTest {
     }
 
     @Test
+    fun hvOn_rawLogged_whenChargingOnly() = runBlocking {
+        val repo = FakeRepo(); val dir = Files.createTempDirectory("sess").toFile()
+        val t0 = 1_800_000_000_000L
+        val all = (0 until 300).flatMap { i -> io.github.ev80diag.session.Run.readyInPark(t0 + i * 500L) }     // 150 s READY in P
+        val p = Pipeline(dir, { FullCanLogging.CHARGING_ONLY }, repo, profileId = 1, replayMode = true)
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            var given = false
+            p.run { if (given) null else { given = true; HangingSource(all) } }
+        }
+        while (p.state.value.framesTotal < all.size - 5) kotlinx.coroutines.delay(20)
+        job.cancelAndJoin()
+        val s = repo.sessions.single()
+        assertEquals(SessionType.HV_ON, s.type)
+        assertEquals(t0, s.startMs)
+        assertNotNull("HV on is always raw-logged", s.raw)
+        // the source dumps 150 s at once, so how much pre-roll the raw writer still holds when the session opens is a race:
+        // what must hold is that the log reaches back to the moment the session was detected (2 min in) and runs to the end
+        val got = readFrames(s.raw!!)
+        assertTrue("first ${got.first().timestamp - t0}", got.first().timestamp <= t0 + 120_000)
+        assertTrue("last ${got.last().timestamp - t0}", got.last().timestamp >= t0 + 149_000)
+    }
+
+    @Test
     fun stateFlow_endsDisconnected() {
         val repo = FakeRepo()
         val p = runPipeline("et_terra54_end.log.gz", FullCanLogging.CHARGING_ONLY, repo, Files.createTempDirectory("s").toFile())

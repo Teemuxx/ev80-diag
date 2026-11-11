@@ -284,11 +284,11 @@ class Pipeline(
                     openId = id; openType = e.type; openStart = e.startMs
                     sessionsThisArm += id
                     framesAtStart = frames; droppedAtStart = sub.dropped.get() + raw.dropped.get()
-                    metrics = if (e.type != SessionType.DRIVE) ChargeMetrics() else null
+                    metrics = if (e.type.isChargeLike()) ChargeMetrics() else null
                     drive = if (e.type == SessionType.DRIVE) DriveMetrics() else null
                     lastDriveSave = e.startMs
                     baseName = null
-                    if (e.type != SessionType.DRIVE || fullCanLogging() == FullCanLogging.ALWAYS) {
+                    if (e.type != SessionType.DRIVE || fullCanLogging() == FullCanLogging.ALWAYS) {   // HV on: always
                         val name = "ev80_${sessionStartedAtMs.format(Date(e.startMs))}_${e.type.name.lowercase(Locale.US)}_$id"
                         baseName = name
                         cmds.send(RawCmd.Start(name, e.preRollFromMs))
@@ -299,6 +299,9 @@ class Pipeline(
                 }
                 is SessionEvent.TypeChanged -> {
                     openId?.let { repo.updateType(it, e.type) }
+                    // HV on has neither meter: a drive or charge starts its own from here
+                    if (e.type == SessionType.DRIVE && drive == null) { drive = DriveMetrics(); lastDriveSave = e.atMs }
+                    if (e.type.isChargeLike() && metrics == null) metrics = ChargeMetrics()
                     openType = e.type
                 }
                 is SessionEvent.Ended -> {
@@ -438,6 +441,7 @@ class Pipeline(
                     feedDerived(f, decoded, latest, metrics, confirmed)
                     feedDrive(f, decoded, latest, drive, load)
                     val state = tracker.onFrame(f, decoded)
+                    if (state.power != power) DebugLog.log("van state $power -> ${state.power}")
                     power = state.power
                     apply(detector.onState(state, f.timestamp))
                     val cells = decoder.latestCells

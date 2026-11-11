@@ -52,10 +52,7 @@ fun quickLabel(ms: Long): String = when {
 /** One recorded session as a picker row: date, type, charger or km. */
 @Composable
 fun SessionPickRow(s: SessionEntity, onClick: () -> Unit) {
-    val typeRes = when (s.type) {
-        "CHARGE_DC" -> R.string.session_charge_dc; "CHARGE_AC" -> R.string.session_charge_ac
-        "CHARGE_ATTEMPT" -> R.string.session_charge_attempt; else -> R.string.session_drive
-    }
+    val typeRes = io.github.ev80diag.ui.screen.sessionTypeLabel(s.type)
     val date = remember(s.startMs) { SimpleDateFormat("d MMM HH:mm", Locale.getDefault()).format(Date(s.startMs)) }
     val failed = s.type == "CHARGE_ATTEMPT" || s.outcome == "NO_CHARGE"
     val extra = s.chargerName ?: s.distanceKm?.let { stringResource(R.string.battery_session_km, "%.1f".format(it)) }

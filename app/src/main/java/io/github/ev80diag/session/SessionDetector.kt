@@ -1,6 +1,13 @@
 package io.github.ev80diag.session
 
-enum class SessionType { CHARGE_AC, CHARGE_DC, CHARGE_ATTEMPT, DRIVE }
+enum class SessionType {
+    CHARGE_AC, CHARGE_DC, CHARGE_ATTEMPT, DRIVE,
+    /** High voltage on while standing: not READY to drive, not charging (DC-DC / pump test, 2026-11-09). */
+    HV_ON;
+
+    /** Sessions the Charging screen and the charge meter belong to (charges and attempts). */
+    fun isChargeLike() = this != DRIVE && this != HV_ON
+}
 enum class SessionOutcome { COMPLETE, STOPPED_BY_BMS, ENDED, NO_CHARGE, INTERRUPTED }
 
 sealed interface SessionEvent {
@@ -21,6 +28,9 @@ sealed interface SessionEvent {
  *   the van has not been READY for 120 s. READY in P alone is also how the van looks while it prepares or
  *   pauses an AC charge (drive side awake, contactors closed), so it neither starts a drive nor ends a charge
  *   at once: an open charge then gets the same 60 s as any other pause.
+ * - "HV on" (high voltage on, standing: the 2026-11-09 DC-DC test) starts when the van has been READY in P for
+ *   [hvOnConfirmMs] with nothing else open, back-dated to the start of READY. Driving off turns it into a drive, a
+ *   charge or plug-in into that charge (attempt); it ends 60 s after READY is left.
  * Short gaps never split a session; a silence ends a session at the last frame seen.
  */
 class SessionDetector(
@@ -28,6 +38,7 @@ class SessionDetector(
     private val chargeEndMs: Long = 60_000,
     private val idleEndMs: Long = 120_000,
     private val attemptConfirmMs: Long = 5_000,
+    private val hvOnConfirmMs: Long = 120_000,
 ) {
     private class Open(var type: SessionType, val startMs: Long) {
         var leftAt: Long? = null
@@ -43,6 +54,7 @@ class SessionDetector(
     private val Open.isCharge get() = type == SessionType.CHARGE_AC || type == SessionType.CHARGE_DC
     private val Open.isAttempt get() = type == SessionType.CHARGE_ATTEMPT
     private val Open.isDrive get() = type == SessionType.DRIVE
+    private val Open.isHvOn get() = type == SessionType.HV_ON
 
     fun onState(s: VanState, nowMs: Long): List<SessionEvent> {
         val ev = ArrayList<SessionEvent>(2)
@@ -68,6 +80,7 @@ class SessionDetector(
                     val since = pluggedSince ?: nowMs.also { pluggedSince = it }
                     if (nowMs - since >= attemptConfirmMs) start(ev, SessionType.CHARGE_ATTEMPT, since)
                 } else if (cur.isCharge) leave(cur, nowMs, SessionOutcome.ENDED)
+                else if (cur.isHvOn) { cur.type = SessionType.CHARGE_ATTEMPT; cur.leftAt = null; ev.add(SessionEvent.TypeChanged(cur.type, nowMs)) }
             }
             PowerState.CHARGE_COMPLETE -> if (o != null && o.isCharge) leave(o, nowMs, SessionOutcome.COMPLETE, overwrite = true)
             PowerState.STOPPED_BY_BMS -> if (o != null && !o.isDrive) end(ev, nowMs, SessionOutcome.STOPPED_BY_BMS)
@@ -76,7 +89,15 @@ class SessionDetector(
                 val outOfPark = s.gear != null && s.gear != 'P'
                 when {
                     o != null && o.isDrive -> o.leftAt = null
-                    !outOfPark -> if (o != null && o.isCharge) leave(o, nowMs, SessionOutcome.ENDED)   // an attempt stays open
+                    o != null && o.isHvOn && outOfPark -> {
+                        o.type = SessionType.DRIVE; o.leftAt = null
+                        ev.add(SessionEvent.TypeChanged(SessionType.DRIVE, nowMs))
+                    }
+                    o != null && o.isHvOn -> o.leftAt = null
+                    !outOfPark -> {
+                        if (o != null && o.isCharge) leave(o, nowMs, SessionOutcome.ENDED)   // an attempt stays open
+                        else if (o == null && nowMs - since >= hvOnConfirmMs) start(ev, SessionType.HV_ON, since)
+                    }
                     else -> {
                         var from = since
                         if (o != null && o.isAttempt) end(ev, nowMs, SessionOutcome.NO_CHARGE)
@@ -93,10 +114,10 @@ class SessionDetector(
                 o == null -> {}
                 o.isAttempt -> end(ev, nowMs, SessionOutcome.NO_CHARGE)
                 o.isCharge -> leave(o, nowMs, SessionOutcome.ENDED)
-                o.isDrive -> leave(o, nowMs, SessionOutcome.ENDED)
+                o.isDrive || o.isHvOn -> leave(o, nowMs, SessionOutcome.ENDED)
             }
             PowerState.OFF -> {
-                if (o != null && (o.isCharge || o.isDrive)) leave(o, s.lastFrameMs, SessionOutcome.ENDED)
+                if (o != null && (o.isCharge || o.isDrive || o.isHvOn)) leave(o, s.lastFrameMs, SessionOutcome.ENDED)
             }
         }
         expire(ev, nowMs)
@@ -130,7 +151,7 @@ class SessionDetector(
         val o = open ?: return
         val left = o.leftAt
         if (left != null) {
-            val limit = if (o.isDrive) idleEndMs else chargeEndMs
+            val limit = if (o.isDrive) idleEndMs else chargeEndMs   // HV on and charges: 60 s
             if (now - left >= limit) end(ev, left, o.leftVia)
         } else if (o.isAttempt) {
             val off = offSince

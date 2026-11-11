@@ -164,6 +164,7 @@
     <string name="session_charge_dc">DC-Ladung</string>
     <string name="session_charge_ac">AC-Ladung</string>
     <string name="session_charge_attempt">Ladeversuch</string>
+    <string name="session_hv_on">HV an (Stand)</string>
     <string name="session_drive">Fahrt</string>
     <string name="outcome_complete">abgeschlossen</string>
     <string name="outcome_stopped">vom Akku gestoppt</string>
