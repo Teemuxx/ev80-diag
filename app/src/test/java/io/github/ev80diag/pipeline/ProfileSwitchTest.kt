@@ -173,7 +173,7 @@ class ProfileSwitchTest {
         }
         runBlocking { var given = false; p.run { if (given) null else { given = true; src } } }
         assertEquals("after an hour", repo.marks.single().text)
-        assertTrue("mark took ${markNs / 1_000_000.0} ms", markNs < 3_000_000)
+        assertTrue("mark took ${markNs / 1_000_000.0} ms", markNs < 8_000_000)   // the old pile-up took 17 ms; a cold first call measures 3 ms on a busy machine
     }
 
     /** Review C1: a replay never moves data, whatever the owner taps. */

@@ -148,7 +148,7 @@
     <string name="zone_critical">BMS beendet Ladung ≈ 36 kΩ</string>
     <string name="btn_ok">OK</string>
     <string name="export_sessions">Sitzungen</string>
-    <string name="export_all">Alle Daten von %s exportieren</string>
+    <string name="export_all">Alle Daten von %s sichern</string>
     <string name="export_all_busy">Export von %s wird erstellt…</string>
     <string name="export_none">Noch keine Sitzungen.</string>
     <string name="export_format">Exportformat</string>
@@ -299,6 +299,7 @@
         <item quantity="one">%1$d Sitzung · Rohlogs %2$s</item>
         <item quantity="other">%1$d Sitzungen · Rohlogs %2$s</item>
     </plurals>
+    <string name="van_backup">%1$s sichern (eine Datei mit allen Aufzeichnungen)</string>
     <string name="van_delete">Fahrzeug löschen</string>
     <string name="van_delete_only_one">Das einzige Fahrzeug kann nicht gelöscht werden; benenne es stattdessen um.</string>
     <string name="van_delete_disconnect_first">Zum Löschen erst trennen.</string>

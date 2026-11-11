@@ -75,6 +75,16 @@ fun VanEditScreen(vanId: Long, onDone: () -> Unit, modifier: Modifier = Modifier
         Button({ vm.save(name, vin, notes, capacityAh, onDone) }, Modifier.fillMaxWidth(), enabled = name.isNotBlank() && capacityAh != null) {
             Text(stringResource(R.string.btn_save))
         }
+        if (!isNew) OutlinedButton({
+            exporting = true
+            scope.launch {
+                val zip = runCatching { vm.exportAll() }.onFailure { DebugLog.log("backup failed: $it") }.getOrNull()
+                exporting = false
+                zip?.let { SessionExporter.share(ctx, it, R.string.share_title) }
+            }
+        }, Modifier.fillMaxWidth(), enabled = !exporting && f.sessions > 0) {
+            Text(stringResource(if (exporting) R.string.export_all_busy else R.string.van_backup, f.van.name))
+        }
         if (!isNew) {
             val recording = state.link != LinkStatus.DISCONNECTED && state.link != LinkStatus.REFUSED
             OutlinedButton({ askDelete = 1 }, Modifier.fillMaxWidth(), enabled = vanCount > 1 && !recording) {

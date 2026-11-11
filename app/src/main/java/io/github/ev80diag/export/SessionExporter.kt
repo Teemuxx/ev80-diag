@@ -3,6 +3,7 @@ package io.github.ev80diag.export
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.FileProvider
+import io.github.ev80diag.calc.SocTracker
 import io.github.ev80diag.data.store.Ev80Database
 import io.github.ev80diag.profile.ActiveProfile
 import io.github.ev80diag.data.store.SampleEntity
@@ -24,7 +25,7 @@ object SessionExporter {
     }
 
     /** Builds the file for [sessionId] in the cache's share folder (shares older than an hour are removed), or null if there is nothing to export. */
-    suspend fun build(ctx: Context, sessionId: Long, format: ExportFormat): File? = withContext(Dispatchers.IO) {
+    suspend fun build(ctx: Context, sessionId: Long, format: ExportFormat, withPhotos: Boolean = true): File? = withContext(Dispatchers.IO) {
         val db = Ev80Database.get(ctx)
         val s = db.sessions().byId(sessionId) ?: return@withContext null
         // older shares go after an hour; a receiving app may still be uploading the last one
@@ -41,7 +42,9 @@ object SessionExporter {
                     timestampResolutionMs = when (s.adapterKind) { "GS_USB" -> 10; "REPLAY" -> 1; else -> 200 },
                     type = s.type, outcome = s.outcome, startMs = s.startMs, endMs = s.endMs, chargerName = s.chargerName,
                     chargedKwh = s.chargedKwh, framesTotal = s.framesTotal, droppedFrames = s.droppedFrames, profileName = profile)
-                BundleWriter.write(File(dir, "$base.ev80"), meta, raw, s.marksPath?.let(::File), samplesCsv(samples), db.marks().forSession(s.id))
+                val markRows = db.marks().forSession(s.id)
+                val photos = if (withPhotos) markRows.mapNotNull { it.photoPath }.map(::File) else emptyList()
+                BundleWriter.write(File(dir, "$base.ev80"), meta, raw, s.marksPath?.let(::File), samplesCsv(samples), markRows, photos)
             }
             ExportFormat.CSV -> File(dir, "$base.csv").also { f -> f.bufferedWriter().use { w -> samplesCsv(samples).forEach { w.appendLine(it) } } }
             ExportFormat.CANDUMP -> raw?.copyTo(File(dir, "$base.log.gz"), overwrite = true)
@@ -57,11 +60,12 @@ object SessionExporter {
         // each bundle moves to its own folder: two sessions of the same minute share a bundle name
         val tmp = File(ctx.cacheDir, "share/all_tmp").apply { deleteRecursively() }
         try {
+            // photos travel once, at the top level of the zip, not inside every bundle
             val bundles = sessions.mapNotNull { s ->
-                build(ctx, s.id, ExportFormat.BUNDLE)?.let { f -> s.id to File(File(tmp, s.id.toString()).apply { mkdirs() }, f.name).also { f.renameTo(it) } }
+                build(ctx, s.id, ExportFormat.BUNDLE, withPhotos = false)?.let { f -> s.id to File(File(tmp, s.id.toString()).apply { mkdirs() }, f.name).also { f.renameTo(it) } }
             }
             val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
-            val json = ProfileExport.profileJson(profile.name, version, System.currentTimeMillis(), sessions.size)
+            val json = ProfileExport.profileJson(profile, SocTracker.capacityOf(profile.id), version, System.currentTimeMillis(), sessions.size)
             val cells = sequence {   // paged, so a long history never sits in memory at once
                 var after = Long.MIN_VALUE; var first = true
                 while (true) {
@@ -71,10 +75,11 @@ object SessionExporter {
                     after = page.last().tsMs
                 }
             }
+            val marks = db.marks().listForProfile(profile.id)
             val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
             val name = "ev80_${profile.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}_all_$stamp.zip"
             ProfileExport.write(File(File(ctx.cacheDir, "share"), name), json, ProfileExport.sessionsCsv(sessions),
-                ProfileExport.marksCsv(db.marks().listForProfile(profile.id)), bundles, cells)
+                ProfileExport.marksCsv(marks), bundles, cells, marks.mapNotNull { it.photoPath }.map(::File).filter { it.exists() })
         } finally {
             tmp.deleteRecursively()
         }

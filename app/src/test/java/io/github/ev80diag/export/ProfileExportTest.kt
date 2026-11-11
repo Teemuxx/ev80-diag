@@ -3,6 +3,8 @@ package io.github.ev80diag.export
 import io.github.ev80diag.data.store.CellBlob
 import io.github.ev80diag.data.store.CellSnapshotEntity
 import io.github.ev80diag.data.store.MarkEntity
+import io.github.ev80diag.data.store.ProfileEntity
+import org.json.JSONObject
 import io.github.ev80diag.data.store.SessionEntity
 import java.io.File
 import java.nio.file.Files
@@ -43,10 +45,40 @@ class ProfileExportTest {
         }
     }
 
+    private fun van(name: String = "ET", vin: String? = null) = ProfileEntity(id = 4, name = name, createdMs = 1_700_000_000_000, vin = vin,
+        lastOdoKm = 57509.9, lastChargeKwh = 13024.0, lastSeenMs = 1_790_000_000_000)
+
     @Test fun profileJson_quotesName() {
-        val j = ProfileExport.profileJson("ET \"blue\"", "0.3.0-dev", 42, 3)
+        val j = ProfileExport.profileJson(van("ET \"blue\""), 160f, "0.3.0-dev", 42, 3)
         assertTrue(j, j.contains("\"profileName\": \"ET \\\"blue\\\"\""))
         assertTrue(j, j.contains("\"sessions\": 3"))
+    }
+
+    @Test fun profileJson_schema2_hasVanFields() {
+        val j = JSONObject(ProfileExport.profileJson(van(vin = "LSHTEST0000000001"), 160f, "0.5.0", 42, 3))
+        assertEquals(2, j.getInt("schema"))
+        assertEquals("LSHTEST0000000001", j.getString("vin"))
+        assertEquals(57509.9, j.getDouble("lastOdoKm"), 0.001)
+        assertEquals(13024.0, j.getDouble("lastChargeKwh"), 0.001)
+        assertEquals(1_790_000_000_000, j.getLong("lastSeenMs"))
+        assertEquals(1_700_000_000_000, j.getLong("createdMs"))
+        assertEquals(160.0, j.getDouble("capacityAh"), 0.001)
+        assertTrue(j.isNull("notes"))
+        val noVin = JSONObject(ProfileExport.profileJson(van(), null, "0.5.0", 0, 0))
+        assertTrue(noVin.isNull("vin")); assertTrue(noVin.isNull("capacityAh"))
+    }
+
+    @Test fun marksCsv_hasPhotoColumn() {
+        val rows = ProfileExport.marksCsv(listOf(MarkEntity(1, 1, 2, 9_000, "dash", photoPath = "/x/photos/m_1.jpg"), MarkEntity(2, 1, null, 9_500, "none"))).toList()
+        assertEquals("ts_ms,session_id,text,photo", rows[0])
+        assertEquals("9000,2,dash,m_1.jpg", rows[1])
+        assertEquals("9500,,none,", rows[2])
+    }
+
+    @Test fun write_includesPhotos() {
+        val photo = File(dir, "m_1.jpg").apply { writeBytes(byteArrayOf(9, 8, 7)) }
+        val out = ProfileExport.write(File(dir, "p.zip"), "{}", emptySequence(), emptySequence(), emptyList(), emptySequence(), listOf(photo))
+        ZipFile(out).use { z -> assertArrayEquals(byteArrayOf(9, 8, 7), z.getInputStream(z.getEntry("photos/m_1.jpg")).readBytes()) }
     }
 
     @Test fun cellsCsv_104Columns() {
@@ -67,7 +99,7 @@ class ProfileExportTest {
         ZipFile(out).use { z ->
             val names = z.entries().toList().map { it.name }
             assertEquals(listOf("profile.json", "sessions.csv", "marks.csv", "sessions/2_ev80_ET_20261103_1950_drive.ev80", "cells.csv.gz"), names)
-            assertEquals(listOf("ts_ms,session_id,text", "9000,2,\"range dropped, 120 km\""),
+            assertEquals(listOf("ts_ms,session_id,text,photo", "9000,2,\"range dropped, 120 km\","),
                 z.getInputStream(z.getEntry("marks.csv")).reader().readLines())
             assertArrayEquals(byteArrayOf(1, 2, 3, 4), z.getInputStream(z.getEntry("sessions/2_ev80_ET_20261103_1950_drive.ev80")).readBytes())
             assertTrue(z.getInputStream(z.getEntry("profile.json")).reader().readText().contains("\"ET\""))

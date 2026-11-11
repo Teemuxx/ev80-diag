@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.util.zip.GZIPInputStream
 import java.util.zip.ZipFile
 import org.json.JSONObject
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -88,5 +89,12 @@ class BundleWriterTest {
         val m = io.github.ev80diag.data.store.MarkEntity(1, 1, 3, 1_793_273_400_000, "limp mode")
         val out = BundleWriter.write(File(dir, "x.ev80"), meta, null, null, emptySequence(), listOf(m))
         assertEquals("(1793273400.000000) MARK limp mode\n", text(out, "session.marks"))
+    }
+
+    @Test fun bundle_includesMarkPhotos() {
+        val dir = tmp()
+        val photo = File(dir, "m_1.jpg").apply { writeBytes(byteArrayOf(5, 6)) }
+        val out = BundleWriter.write(File(dir, "p.ev80"), meta, null, null, emptySequence(), emptyList(), listOf(photo))
+        ZipFile(out).use { z -> assertArrayEquals(byteArrayOf(5, 6), z.getInputStream(z.getEntry("photos/m_1.jpg")).readBytes()) }
     }
 }
