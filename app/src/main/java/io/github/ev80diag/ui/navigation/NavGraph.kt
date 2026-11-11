@@ -48,7 +48,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.positionChangeIgnoreConsumed
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -87,7 +87,8 @@ private fun Modifier.swipeNavigate(guard: SwipeGuard, onSwipe: (forward: Boolean
         do {
             val event = awaitPointerEvent()
             if (event.changes.size > 1) fingers = 2
-            event.changes.forEach { c -> val d = c.positionChange(); dx += d.x; dy += d.y }
+            // positionChange() reads zero once a child (the page's vertical scroll) consumed the move: use the raw movement
+            event.changes.forEach { c -> val d = c.positionChangeIgnoreConsumed(); dx += d.x; dy += d.y }
         } while (event.changes.any { it.pressed })
         val claimed = guard.takeBlocked()
         if (!claimed && fingers == 1) ScreenOrder.swipeDirection(dx, dy, minDx)?.let { onSwipe(it) }
@@ -135,7 +136,7 @@ fun AppNavGraph(vanName: String) {
             restoreState = true
         }
     }
-    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
+    val currentRoute by androidx.compose.runtime.rememberUpdatedState(navController.currentBackStackEntryAsState().value?.destination?.route)
     val swipeGuard = androidx.compose.runtime.remember { SwipeGuard() }
 
     val requested by NavRequests.route.collectAsState()
