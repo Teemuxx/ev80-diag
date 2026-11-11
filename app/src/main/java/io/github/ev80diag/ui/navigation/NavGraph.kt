@@ -41,6 +41,15 @@ import io.github.ev80diag.ui.screen.DetailsScreen
 import io.github.ev80diag.ui.screen.TopBarWarning
 import io.github.ev80diag.warnings.Level
 import io.github.ev80diag.warnings.WarningRules
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
@@ -65,6 +74,28 @@ import io.github.ev80diag.ui.screen.shareSession
 import io.github.ev80diag.ui.screen.SettingsScreen
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
+
+/**
+ * A sideways drag on the screen content that no child used (a chart that pans, a list that scrolls sideways) asks for the
+ * next or previous screen. Two fingers (pinch) never count.
+ */
+private fun Modifier.swipeNavigate(onSwipe: (forward: Boolean) -> Unit): Modifier = pointerInput(Unit) {
+    val minDx = 96.dp.toPx()
+    awaitEachGesture {
+        awaitFirstDown(requireUnconsumed = false)
+        var dx = 0f; var dy = 0f; var blocked = false
+        do {
+            val event = awaitPointerEvent()                   // main pass: the children have had their turn
+            if (event.changes.size > 1) blocked = true
+            event.changes.forEach { c ->
+                val d = c.positionChange()
+                dy += d.y
+                if (c.isConsumed) { if (d.x != 0f) blocked = true } else dx += d.x
+            }
+        } while (event.changes.any { it.pressed })
+        if (!blocked) ScreenOrder.swipeDirection(dx, dy, minDx)?.let { onSwipe(it) }
+    }
+}
 
 /** Lets the activity (notification tap, USB attach) ask the nav graph to open a route. */
 object NavRequests { val route = MutableStateFlow<String?>(null) }
@@ -98,11 +129,16 @@ fun AppNavGraph(vanName: String) {
     val scope = androidx.compose.runtime.rememberCoroutineScope()
     // Every switch between screens, by tap or automatic, goes through here. A plain navigate() would stack the
     // target on the current tab, and that tab would then restore it every time it is opened again.
-    fun go(route: String) = navController.navigate(route) {
-        popUpTo(navController.graph.startDestinationId) { saveState = true }
-        launchSingleTop = true
-        restoreState = true
+    var swipeDir by androidx.compose.runtime.remember { mutableStateOf(0) }       // 1 forward, -1 back, 0 a tap (fade)
+    fun go(route: String, swipe: Int = 0) {
+        swipeDir = swipe
+        navController.navigate(route) {
+            popUpTo(navController.graph.startDestinationId) { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
     }
+    val currentRoute = navController.currentBackStackEntryAsState().value?.destination?.route
 
     val requested by NavRequests.route.collectAsState()
     LaunchedEffect(requested) {
@@ -177,7 +213,13 @@ fun AppNavGraph(vanName: String) {
             }
         },
     ) { padding ->
-        NavHost(navController, startDestination = startRoute, modifier = Modifier.padding(padding)) {
+        NavHost(navController, startDestination = startRoute,
+            modifier = Modifier.padding(padding).swipeNavigate { forward ->
+                ScreenOrder.neighbour(currentRoute, forward)?.let { go(it, if (forward) 1 else -1) }
+            },
+            enterTransition = { when (swipeDir) { 1 -> slideInHorizontally { it / 3 } + fadeIn(); -1 -> slideInHorizontally { -it / 3 } + fadeIn(); else -> fadeIn() } },
+            exitTransition = { when (swipeDir) { 1 -> slideOutHorizontally { -it / 3 } + fadeOut(); -1 -> slideOutHorizontally { it / 3 } + fadeOut(); else -> fadeOut() } },
+            popEnterTransition = { fadeIn() }, popExitTransition = { fadeOut() }) {
             composable(Screen.Live.route) { LiveScreen() }
             composable(Screen.Tiles.route) { TilesScreen() }
             composable(Screen.Battery.route) { BatteryScreen() }
