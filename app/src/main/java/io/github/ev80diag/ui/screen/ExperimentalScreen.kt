@@ -1,7 +1,20 @@
 package io.github.ev80diag.ui.screen
 
 import android.graphics.BitmapFactory
+import android.text.format.Formatter
 import androidx.compose.foundation.Image
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import io.github.ev80diag.export.ManualRecordings
+import io.github.ev80diag.export.SessionExporter
+import io.github.ev80diag.ui.theme.StatusCritical
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -83,6 +96,8 @@ fun ExperimentalScreen(modifier: Modifier = Modifier) {
     DisposableEffect(monitorOn) { Recorder.setMonitorActive(monitorOn); onDispose { Recorder.setMonitorActive(false) } }
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        RawRecordingSection(connected)
+
         Heading(R.string.exp_marks)
         Button({ marking = true }, Modifier.fillMaxWidth(), enabled = connected) { Text(stringResource(R.string.exp_mark_button)) }
         if (!connected) Text(stringResource(R.string.exp_mark_needs_connection), style = MaterialTheme.typography.bodySmall)
@@ -133,6 +148,62 @@ fun ExperimentalScreen(modifier: Modifier = Modifier) {
                 }
                 img?.let { Image(it, null, Modifier.fillMaxWidth()) } ?: Text(stringResource(R.string.exp_photo_missing))
             })
+    }
+}
+
+/** "Record all CAN traffic" while connected (whatever session runs), Stop, and the saved recordings to share or delete. */
+@Composable
+private fun RawRecordingSection(connected: Boolean) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val running by Recorder.manual.collectAsState()
+    var files by remember { mutableStateOf(emptyList<File>()) }
+    var tick by remember { mutableStateOf(0) }
+    var deleting by remember { mutableStateOf<File?>(null) }
+    val clock = remember { DateFormat.getTimeInstance(DateFormat.MEDIUM) }
+    // the list (and the running file's size) every 2 s; a stop shows up at once
+    LaunchedEffect(running) {
+        while (true) {
+            files = withContext(Dispatchers.IO) { ManualRecordings.list(ManualRecordings.dir(ctx)) }
+            tick++
+            delay(2_000)
+        }
+    }
+
+    Heading(R.string.exp_raw_title)
+    val r = running
+    if (r != null) {
+        val size = remember(tick) { Formatter.formatShortFileSize(ctx, r.logFile.length()) }
+        Text(stringResource(R.string.exp_raw_running, clock.format(Date(r.startMs)), size), style = MaterialTheme.typography.bodyMedium,
+            color = StatusCritical)
+        Button({ Recorder.stopManualRecording(ctx) }, Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.buttonColors(containerColor = StatusCritical)) { Text(stringResource(R.string.exp_raw_stop)) }
+    } else {
+        Button({ Recorder.startManualRecording(ctx) }, Modifier.fillMaxWidth(), enabled = connected) { Text(stringResource(R.string.exp_raw_start)) }
+        Text(stringResource(if (connected) R.string.exp_raw_hint else R.string.exp_raw_needs_connection),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    files.filter { it != r?.logFile }.take(10).forEach { f ->
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(f.name.removePrefix("ev80_raw_").removeSuffix(".log.gz") + " · " + Formatter.formatShortFileSize(ctx, f.length()),
+                Modifier.weight(1f), fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+            OutlinedButton({
+                scope.launch {
+                    val zip = withContext(Dispatchers.IO) {
+                        runCatching { ManualRecordings.zip(f, File(File(ctx.cacheDir, "share"), f.name.removeSuffix(".log.gz") + ".zip")) }.getOrNull()
+                    }
+                    zip?.let { SessionExporter.share(ctx, it, R.string.share_title) }
+                }
+            }) { Text(stringResource(R.string.btn_share)) }
+            IconButton({ deleting = f }) { Icon(Icons.Filled.Delete, stringResource(R.string.exp_raw_delete)) }
+        }
+    }
+    deleting?.let { f ->
+        AlertDialog(onDismissRequest = { deleting = null },
+            text = { Text(stringResource(R.string.exp_raw_delete_q, f.name)) },
+            confirmButton = { TextButton({ deleting = null; scope.launch { withContext(Dispatchers.IO) { ManualRecordings.delete(f) }; files = files - f } }) {
+                Text(stringResource(R.string.van_delete_confirm), color = StatusCritical) } },
+            dismissButton = { TextButton({ deleting = null }) { Text(stringResource(android.R.string.cancel)) } })
     }
 }
 

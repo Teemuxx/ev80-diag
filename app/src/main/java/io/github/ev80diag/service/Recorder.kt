@@ -23,6 +23,12 @@ object Recorder {
     private val _monitor = MutableStateFlow<List<io.github.ev80diag.pipeline.MonitorRow>>(emptyList())
     val monitor: StateFlow<List<io.github.ev80diag.pipeline.MonitorRow>> = _monitor
     internal fun publishMonitor(rows: List<io.github.ev80diag.pipeline.MonitorRow>) { _monitor.value = rows }
+    /** Experimental "record all CAN traffic": the running recording, or null. */
+    private val _manual = MutableStateFlow<io.github.ev80diag.pipeline.ManualRecording?>(null)
+    val manual: StateFlow<io.github.ev80diag.pipeline.ManualRecording?> = _manual
+    internal fun publishManual(m: io.github.ev80diag.pipeline.ManualRecording?) { _manual.value = m }
+    fun startManualRecording(ctx: Context) = ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_MANUAL_START))
+    fun stopManualRecording(ctx: Context) = ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_MANUAL_STOP))
     fun monitorBaseline(ctx: Context) = ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_MONITOR_BASELINE))
 
     /** Set by MainActivity; the service posts a notification instead of opening a screen while the app is hidden. */
@@ -34,6 +40,8 @@ object Recorder {
     const val ACTION_STOP = "io.github.ev80diag.STOP"
     const val ACTION_MARK = "io.github.ev80diag.MARK"
     const val ACTION_MONITOR_BASELINE = "io.github.ev80diag.MONITOR_BASELINE"
+    const val ACTION_MANUAL_START = "io.github.ev80diag.MANUAL_START"
+    const val ACTION_MANUAL_STOP = "io.github.ev80diag.MANUAL_STOP"
     const val ACTION_CHOOSE_PROFILE = "io.github.ev80diag.CHOOSE_PROFILE"
     const val EXTRA_PROFILE_ID = "profile_id"
     /** Reconnect to the last adapter (automatic mode at app start); ignored while recording. */

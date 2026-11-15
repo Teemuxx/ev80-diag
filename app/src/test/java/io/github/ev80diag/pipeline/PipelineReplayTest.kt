@@ -206,6 +206,77 @@ class PipelineReplayTest {
         assertTrue("raw log runs on into the drive until ${got.last().timestamp - driveFrom} ms", got.last().timestamp < driveFrom + 2_000)
     }
 
+    /** Paced like a live adapter, then stays connected until cancelled. */
+    private fun pacedSource(frames: List<io.github.ev80diag.can.CanFrame>) = object : io.github.ev80diag.transport.CanSource {
+        override val info = io.github.ev80diag.transport.SourceInfo(io.github.ev80diag.transport.SourceKind.STN_BT, "fake", true, 200)
+        override suspend fun run(sink: io.github.ev80diag.transport.FrameSink) {
+            frames.chunked(50).forEach { round -> round.forEach(sink::onFrame); kotlinx.coroutines.delay(2) }
+            kotlinx.coroutines.awaitCancellation()
+        }
+    }
+
+    private suspend fun waitFor(what: String, cond: () -> Boolean) {
+        val until = System.currentTimeMillis() + 20_000
+        while (!cond()) { check(System.currentTimeMillis() < until) { "timed out: $what" }; kotlinx.coroutines.delay(5) }
+    }
+
+    /** Experimental "record all CAN traffic": every frame between Start and Stop, whatever session runs (here a drive, not raw-logged). */
+    @Test
+    fun manualRecording_capturesEverythingBetweenStartAndStop() = runBlocking {
+        val repo = FakeRepo(); val dir = Files.createTempDirectory("sess").toFile()
+        val all = io.github.ev80diag.TestLogs.load("lx_state_changes.log.gz")
+        val p = Pipeline(dir, { FullCanLogging.CHARGING_ONLY }, repo, profileId = 1, replayMode = true)
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            var given = false
+            p.run { if (given) null else { given = true; pacedSource(all) } }
+        }
+        waitFor("first frames") { p.state.value.framesTotal > 5_000 }
+        assertTrue(p.startManualRecording())
+        assertTrue("one at a time", !p.startManualRecording())
+        val rec = p.manual.value!!
+        waitFor("more frames") { p.state.value.framesTotal > 30_000 }
+        p.stopManualRecording()
+        assertNull(p.manual.value)
+        // a replay publishes by frame time only, so the count can stop just short of the end: wait until it settles
+        var last = -1L
+        waitFor("everything through") { val n = p.state.value.framesTotal; (n == last && n > 40_000).also { last = n; Thread.sleep(300) } }
+        job.cancelAndJoin()
+        val got = readFrames(rec.logFile.path)
+        assertTrue("frames ${got.size}", got.size in 15_000..all.size - 5_000)
+        // contiguous: exactly the fixture's frames from the first recorded one on
+        val key = { f: io.github.ev80diag.can.CanFrame -> f.timestamp to f.id }   // (time, id) repeats inside a 200 ms chunk
+        val from = java.util.Collections.indexOfSubList(all.map(key), got.take(200).map(key))
+        assertTrue("start found", from >= 0)
+        assertEquals(all.subList(from, from + got.size).map { it.id }, got.map { it.id })
+        assertNull("the drive itself stays without raw log (charging only)", repo.sessions.single().raw)
+    }
+
+    @Test
+    fun manualRecording_closedWhenDisconnected() = runBlocking {
+        val dir = Files.createTempDirectory("sess").toFile()
+        val all = io.github.ev80diag.TestLogs.load("et_terra54_end.log.gz")
+        val p = Pipeline(dir, { FullCanLogging.CHARGING_ONLY }, FakeRepo(), profileId = 1, replayMode = true)
+        val job = kotlinx.coroutines.GlobalScope.launch(kotlinx.coroutines.Dispatchers.Default) {
+            var given = false
+            p.run { if (given) null else { given = true; pacedSource(all) } }
+        }
+        waitFor("first frames") { p.state.value.framesTotal > 1_000 }
+        p.startManualRecording()
+        val rec = p.manual.value!!
+        waitFor("more frames") { p.state.value.framesTotal > 5_000 }
+        job.cancelAndJoin()                                   // Disconnect while recording
+        assertNull(p.manual.value)
+        assertTrue("readable after disconnect", readFrames(rec.logFile.path).size > 1_000)
+        assertEquals(java.io.File(dir, "manual"), rec.logFile.parentFile)
+    }
+
+    @Test
+    fun manualRecording_notWithoutConnection() {
+        val p = Pipeline(Files.createTempDirectory("s").toFile(), { FullCanLogging.CHARGING_ONLY }, FakeRepo(), profileId = 1)
+        assertTrue(!p.startManualRecording())
+        assertNull(p.manual.value)
+    }
+
     @Test
     fun monitor_filledOnlyWhileActive() {
         fun runWith(active: Boolean): Pipeline {

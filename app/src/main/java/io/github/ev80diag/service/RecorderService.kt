@@ -75,6 +75,8 @@ class RecorderService : Service() {
         when (intent?.action) {     // these two come by startService, never need the foreground promotion
             Recorder.ACTION_STOP -> { stopRecording(); stopSelf(); return START_NOT_STICKY }
             Recorder.ACTION_MARK -> { pipeline?.mark(intent.getStringExtra(Recorder.EXTRA_TEXT).orEmpty(), intent.getStringExtra(Recorder.EXTRA_PHOTO)); return START_STICKY }
+            Recorder.ACTION_MANUAL_START -> { pipeline.takeIf { !replaying }?.startManualRecording(); return START_STICKY }
+            Recorder.ACTION_MANUAL_STOP -> { pipeline?.stopManualRecording(); return START_STICKY }
             Recorder.ACTION_MONITOR_BASELINE -> { pipeline?.monitorBaseline(); return START_STICKY }
             Recorder.ACTION_CHOOSE_PROFILE -> {
                 val id = intent.getLongExtra(Recorder.EXTRA_PROFILE_ID, -1L)
@@ -156,6 +158,7 @@ class RecorderService : Service() {
             val watch = launch { p.state.collect { onState(it) } }
             val monitorWanted = launch { Recorder.monitorWanted.collect { p.monitorActive = it } }
             val monitorRows = launch { p.monitor.collect { Recorder.publishMonitor(it) } }
+            val manualRec = launch { p.manual.collect { Recorder.publishManual(it) } }
             val sleepWatch = launch {
                 // "only while the app is open" also ends when the van sleeps (spec §11), even with the link up
                 var offSince: Long? = null
@@ -171,7 +174,7 @@ class RecorderService : Service() {
                 }
             }
             runJob.join()
-            watch.cancel(); sleepWatch.cancel(); vanWatch.cancel(); monitorWanted.cancel(); monitorRows.cancel(); Recorder.publishMonitor(emptyList())
+            watch.cancel(); sleepWatch.cancel(); vanWatch.cancel(); monitorWanted.cancel(); monitorRows.cancel(); Recorder.publishMonitor(emptyList()); manualRec.cancel(); Recorder.publishManual(null)
             onState(p.state.value)          // the final state (DISCONNECTED or REFUSED)
             stopSelf()
         }

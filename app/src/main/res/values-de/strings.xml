@@ -367,4 +367,12 @@
     <string name="update_available">Version %1$s ist verfügbar</string>
     <string name="btn_open">Öffnen</string>
     <string name="btn_later">Später</string>
+    <string name="exp_raw_title">Gesamten CAN-Verkehr aufzeichnen</string>
+    <string name="exp_raw_start">Aufzeichnung des gesamten CAN-Verkehrs starten</string>
+    <string name="exp_raw_stop">Aufzeichnung stoppen</string>
+    <string name="exp_raw_running">● Aufzeichnung seit %1$s · %2$s</string>
+    <string name="exp_raw_hint">Schreibt jeden Frame des Adapters, bis du auf Stopp tippst, egal was der Van gerade macht. Markierungen von währenddessen kommen mit. Etwa 15–20 MB pro Stunde.</string>
+    <string name="exp_raw_needs_connection">Zum Aufzeichnen zuerst verbinden.</string>
+    <string name="exp_raw_delete">Aufzeichnung löschen</string>
+    <string name="exp_raw_delete_q">%1$s löschen?</string>
 </resources>

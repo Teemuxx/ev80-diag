@@ -367,4 +367,12 @@
     <string name="update_available">Version %1$s is available</string>
     <string name="btn_open">Open</string>
     <string name="btn_later">Later</string>
+    <string name="exp_raw_title">Record all CAN traffic</string>
+    <string name="exp_raw_start">Start recording all CAN traffic</string>
+    <string name="exp_raw_stop">Stop recording</string>
+    <string name="exp_raw_running">● Recording since %1$s · %2$s</string>
+    <string name="exp_raw_hint">Writes every frame from the adapter until you tap Stop, whatever the van is doing. Marks made meanwhile go along. About 15–20 MB per hour.</string>
+    <string name="exp_raw_needs_connection">Connect first to record.</string>
+    <string name="exp_raw_delete">Delete recording</string>
+    <string name="exp_raw_delete_q">Delete %1$s?</string>
 </resources>

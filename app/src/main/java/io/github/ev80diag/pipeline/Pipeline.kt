@@ -97,6 +97,8 @@ class Pipeline(
         data class Stop(val afterTs: Long) : RawCmd
         data object Flush : RawCmd
         data class Mark(val tsMs: Long, val text: String) : RawCmd
+        data class ManualStart(val dir: File, val baseName: String) : RawCmd
+        data object ManualStop : RawCmd
     }
 
     private val cmds = Channel<RawCmd>(Channel.UNLIMITED)
@@ -127,6 +129,33 @@ class Pipeline(
     private val _monitor = MutableStateFlow<List<MonitorRow>>(emptyList())
     val monitor: StateFlow<List<MonitorRow>> = _monitor
     fun monitorBaseline() = post(Ctl.MonitorBaseline)
+
+    /**
+     * Experimental "record all CAN traffic": a raw log of everything from Start to Stop, beside (not instead of) the
+     * session logs, in `<sessions>/manual/`. Marks made meanwhile also go to its .marks file. Only while connected.
+     */
+    private val _manual = MutableStateFlow<ManualRecording?>(null)
+    val manual: StateFlow<ManualRecording?> = _manual
+
+    @Synchronized
+    fun startManualRecording(): Boolean {
+        if (wake == null || _manual.value != null) return false          // not running, or already recording
+        val now = clock()
+        val base = "ev80_raw_" + SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date(now))
+        val dir = File(sessionsDir, MANUAL_DIR)
+        if (cmds.trySend(RawCmd.ManualStart(dir, base)).isFailure) return false
+        _manual.value = ManualRecording(File(dir, "$base.log.gz"), File(dir, "$base.marks"), now)
+        DebugLog.log("manual raw recording started: $base")
+        return true
+    }
+
+    @Synchronized
+    fun stopManualRecording() {
+        val m = _manual.value ?: return
+        cmds.trySend(RawCmd.ManualStop)
+        _manual.value = null
+        DebugLog.log("manual raw recording stopped: ${m.logFile.name}")
+    }
 
     /** The owner's answer to [ProfileEvent.Ask], an Undo of [ProfileEvent.Switched], or a tap on another van. */
     fun chooseProfile(id: Long) = post(Ctl.Choose(id))
@@ -186,6 +215,7 @@ class Pipeline(
                 rawJob.join()
                 tickJob.cancel(); evJob.cancel(); consumers.cancel()
                 wake = null
+                _manual.value = null           // the raw consumer has closed it
                 if (link != LinkStatus.REFUSED) link = LinkStatus.DISCONNECTED
                 publishFinal()
             }
@@ -204,6 +234,7 @@ class Pipeline(
     private suspend fun rawConsumer(sub: Subscription) {
         val preRoll = PreRollBuffer()
         var writer: RawLogWriter? = null
+        var manual: RawLogWriter? = null
         var framesOpen = true
         var cmdsOpen = true
         var lastTs = 0L
@@ -217,7 +248,7 @@ class Pipeline(
                 select<Unit> {
                     if (framesOpen) sub.frames.onReceiveCatching { r ->
                         val f = r.getOrNull()
-                        if (f == null) framesOpen = false else if (f.id >= 0) { lastTs = f.timestamp; preRoll.add(f); writer?.write(f) }
+                        if (f == null) framesOpen = false else if (f.id >= 0) { lastTs = f.timestamp; preRoll.add(f); writer?.write(f); manual?.write(f) }
                         closeIfDue()
                     }
                     if (cmdsOpen) cmds.onReceiveCatching { r ->
@@ -231,14 +262,17 @@ class Pipeline(
                                 }
                             }
                             is RawCmd.Stop -> { pendingStop = c.afterTs; closeIfDue() }
-                            RawCmd.Flush -> if (clock() - lastTs >= SILENCE_FLUSH_MS) writer?.flush()
-                            is RawCmd.Mark -> writer?.mark(c.tsMs, c.text)
+                            RawCmd.Flush -> if (clock() - lastTs >= SILENCE_FLUSH_MS) { writer?.flush(); manual?.flush() }
+                            is RawCmd.Mark -> { writer?.mark(c.tsMs, c.text); manual?.mark(c.tsMs, c.text) }
+                            is RawCmd.ManualStart -> { manual?.close(); manual = RawLogWriter(c.dir, c.baseName) }
+                            RawCmd.ManualStop -> { manual?.close(); manual = null }
                         }
                     }
                 }
             }
         } finally {
             writer?.close()
+            manual?.close()
         }
     }
 
@@ -540,6 +574,7 @@ class Pipeline(
         const val REPLAY_BUFFER = 4_096
         /** A tick flushes the raw log only when frames have stopped; while they flow, members end every few seconds by themselves. */
         const val SILENCE_FLUSH_MS = 5_000L
+        const val MANUAL_DIR = "manual"
         const val PUBLISH_EVERY_MS = 250L
         const val SAMPLE_EVERY_MS = 1_000L
         const val LINK_LOSS_GRACE_MS = 5 * 60_000L
@@ -560,3 +595,6 @@ class Pipeline(
         val RUN_END = CanFrame(-2, ByteArray(0), 0)
     }
 }
+
+/** A running "record all CAN traffic" log (Experimental screen). */
+data class ManualRecording(val logFile: File, val marksFile: File, val startMs: Long)
