@@ -464,6 +464,8 @@ class Pipeline(
             // While the adapter link is down, silence says nothing about the van: hold the session timers, so a
             // walk out of Bluetooth range doesn't end a charge. After the grace time the van is treated as gone.
             val linkDown = link != LinkStatus.CONNECTED && now - lastTs < LINK_LOSS_GRACE_MS
+            // past the grace time with the link still down: the session is closed as "recording lost", not "ended"
+            if (link != LinkStatus.CONNECTED && !linkDown) apply(detector.onLinkLost(lastTs))
             if (!linkDown) apply(detector.onState(tracker.onTick(now), now))
             publish(now, force = true)
         }
@@ -523,7 +525,7 @@ class Pipeline(
                 }
             }
         }
-        apply(detector.finish(lastTs))
+        apply(detector.finish(lastTs, linkLost = !replayMode && link != LinkStatus.CONNECTED))
         saveLastSeen(lastTs)
         publish(lastTs, force = true)
     }

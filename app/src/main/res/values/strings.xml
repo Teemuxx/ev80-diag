@@ -171,6 +171,7 @@
     <string name="outcome_stopped">stopped by battery</string>
     <string name="outcome_no_charge">no charge</string>
     <string name="outcome_ended">ended</string>
+    <string name="outcome_link_lost">recording lost (adapter link)</string>
     <string name="outcome_interrupted">interrupted (app closed)</string>
     <string name="session_meta">%1$s · %2$s%3$s</string>
     <string name="share_title">Share session</string>

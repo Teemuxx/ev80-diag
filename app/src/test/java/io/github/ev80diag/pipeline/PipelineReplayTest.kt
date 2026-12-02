@@ -361,10 +361,10 @@ class PipelineReplayTest {
         now.set(lastFrame + 3 * 60_000)                        // out of range for 3 min, van still charging
         kotlinx.coroutines.delay(2_500)                      // a few 1 s ticks
         assertNull("charge must survive a 3 min link outage", repo.sessions.single().outcome)
-        now.set(lastFrame + 6 * 60_000)                        // past the grace time: the van is treated as gone
+        now.set(lastFrame + 6 * 60_000)                        // past the grace time: the recording is lost
         kotlinx.coroutines.delay(2_500)
         val s = repo.sessions.single()
-        assertEquals(SessionOutcome.ENDED, s.outcome)
+        assertEquals("not 'ended': the charge may have gone on", SessionOutcome.LINK_LOST, s.outcome)
         assertEquals("ends at the last frame seen", lastFrame, s.endMs)
         job.cancelAndJoin()
     }

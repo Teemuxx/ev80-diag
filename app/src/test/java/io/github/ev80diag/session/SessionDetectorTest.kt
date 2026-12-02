@@ -39,12 +39,47 @@ class SessionDetectorTest {
     }
 
     @Test
-    fun terra60lTrip_stoppedByBms_withInsulationFault() {
-        val r = Run.fixture("terra60l_trip.log.gz")
+    fun terra60lTrip_stoppedByBms_withInsulationFault_heldFor30s() {
+        val r = Run.fixture("terra60l_trip.log.gz")             // ends 12 s after the stop
+        assertTrue("still open at the end of the fixture", r.eventsOf<SessionEvent.Ended>().isEmpty())
+        r.tick(trip1149 + 31_000)
         val ended = r.eventsOf<SessionEvent.Ended>().single()
-        assertEquals(SessionOutcome.STOPPED_BY_BMS, (ended.second as SessionEvent.Ended).outcome)
-        assertTrue("ended at ${ended.first}", ended.first in trip1149..trip1149 + 5_000)
+        val e = ended.second as SessionEvent.Ended
+        assertEquals(SessionOutcome.STOPPED_BY_BMS, e.outcome)
+        assertTrue("ends at ${e.endMs}", e.endMs in trip1149..trip1149 + 5_000)
+        // the event (and with it the raw log's stop) comes 30 s later, so the current cut is in the log
+        assertTrue("closed at ${ended.first}", ended.first - e.endMs >= 30_000)
         assertTrue(r.insulationFaultAt.any { it in trip1149..trip1149 + 5_000 })
+    }
+
+    @Test
+    fun bmsStop_thenChargingAgainWithinTheHold_isANewSession() {
+        val r = Run()
+        var t = 1_000_000L
+        repeat(50) { r.feed(Run.bms("16", t)); t += 200 }
+        r.feed(Run.bms("12", t)); val stop = t; t += 200
+        repeat(50) { r.feed(Run.bms("16", t)); t += 200 }             // 10 s later it charges again
+        val ended = r.eventsOf<SessionEvent.Ended>().single().second as SessionEvent.Ended
+        assertEquals(SessionOutcome.STOPPED_BY_BMS, ended.outcome)
+        assertEquals(stop, ended.endMs)
+        assertEquals(2, r.eventsOf<SessionEvent.Started>().size)
+    }
+
+    @Test
+    fun linkLost_closesAsRecordingLost_butKeepsAKnownEnd() {
+        val r = Run()
+        var t = 1_000_000L
+        repeat(50) { r.feed(Run.bms("16", t)); t += 200 }
+        val lost = r.detector.onLinkLost(t - 200).single() as SessionEvent.Ended
+        assertEquals(SessionOutcome.LINK_LOST, lost.outcome)
+        assertEquals(t - 200, lost.endMs)
+
+        val r2 = Run()
+        t = 1_000_000L
+        repeat(50) { r2.feed(Run.bms("16", t)); t += 200 }
+        r2.feed(Run.bms("12", t))
+        assertEquals(SessionOutcome.STOPPED_BY_BMS, (r2.detector.finish(t + 1_000, linkLost = true).single() as SessionEvent.Ended).outcome)
+        assertTrue(r2.detector.onLinkLost(t).isEmpty())
     }
 
     @Test
@@ -135,6 +170,17 @@ class SessionDetectorTest {
         val t = r.feedFor(t0, 90, Run::readyInPark)
         r.feedFor(t, 60, Run::ignitionOn)
         assertTrue(r.eventsOf<SessionEvent.Started>().isEmpty())
+    }
+
+    @Test
+    fun hvOn_bmsStop_endsAsEnded_notStoppedByBms() {
+        val d = SessionDetector()
+        var t = 1_000_000L
+        while (t <= 1_000_000L + 121_000) { d.onState(VanState(PowerState.READY, 'P', t), t); t += 1_000 }
+        d.onState(VanState(PowerState.STOPPED_BY_BMS, 'P', t), t)
+        val ended = (t + 1_000..t + 61_000 step 1_000).flatMap { d.onState(VanState(PowerState.STOPPED_BY_BMS, 'P', it), it) }
+            .filterIsInstance<SessionEvent.Ended>().single()
+        assertEquals(SessionOutcome.ENDED, ended.outcome)
     }
 
     @Test

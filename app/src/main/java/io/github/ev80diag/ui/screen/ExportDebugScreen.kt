@@ -167,5 +167,5 @@ internal fun sessionTypeLabel(type: String): Int = when (type) {
 internal fun outcomeLabel(outcome: String?): Int? = when (outcome) {
     "COMPLETE" -> R.string.outcome_complete; "STOPPED_BY_BMS" -> R.string.outcome_stopped
     "NO_CHARGE" -> R.string.outcome_no_charge; "ENDED" -> R.string.outcome_ended
-    "INTERRUPTED" -> R.string.outcome_interrupted; else -> null
+    "INTERRUPTED" -> R.string.outcome_interrupted; "LINK_LOST" -> R.string.outcome_link_lost; else -> null
 }

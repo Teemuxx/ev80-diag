@@ -8,7 +8,8 @@ enum class SessionType {
     /** Sessions the Charging screen and the charge meter belong to (charges and attempts). */
     fun isChargeLike() = this != DRIVE && this != HV_ON
 }
-enum class SessionOutcome { COMPLETE, STOPPED_BY_BMS, ENDED, NO_CHARGE, INTERRUPTED }
+/** [LINK_LOST]: the adapter link went down while the session was open; what the van did after that is not known. */
+enum class SessionOutcome { COMPLETE, STOPPED_BY_BMS, ENDED, NO_CHARGE, INTERRUPTED, LINK_LOST }
 
 sealed interface SessionEvent {
     /** [preRollFromMs]: the raw log should include frames from this time on (the lead-in). */
@@ -22,7 +23,8 @@ sealed interface SessionEvent {
  * - a charge *attempt* starts when the BMS has been awake while plugged in for [attemptConfirmMs]
  *   (so the half second at an ignition off/on cycle doesn't count), back-dated to the first moment;
  *   it becomes a charge on 0x15/0x16;
- * - a charge ends 60 s after leaving the charging states (immediately when the BMS stops it);
+ * - a charge ends 60 s after leaving the charging states, 30 s after the BMS stops it ([stopHoldMs]: the raw log
+ *   keeps the current cut and what follows; the session's end time is the stop itself);
  * - an attempt that never charges ends after 120 s of silence, or as soon as the van is driven;
  * - a drive starts when the van is READY *and out of P*, back-dated to the start of READY, and runs until
  *   the van has not been READY for 120 s. READY in P alone is also how the van looks while it prepares or
@@ -39,6 +41,7 @@ class SessionDetector(
     private val idleEndMs: Long = 120_000,
     private val attemptConfirmMs: Long = 5_000,
     private val hvOnConfirmMs: Long = 120_000,
+    private val stopHoldMs: Long = 30_000,
 ) {
     private class Open(var type: SessionType, val startMs: Long) {
         var leftAt: Long? = null
@@ -66,6 +69,8 @@ class SessionDetector(
             PowerState.CHARGING_AC, PowerState.CHARGING_DC -> {
                 val t = if (s.power == PowerState.CHARGING_AC) SessionType.CHARGE_AC else SessionType.CHARGE_DC
                 if (o != null && o.isDrive) end(ev, nowMs, SessionOutcome.ENDED)
+                // charging again within the hold after a BMS stop: that stop stays its own session
+                if (o != null && o.leftAt != null && o.leftVia == SessionOutcome.STOPPED_BY_BMS) end(ev, o.leftAt!!, o.leftVia)
                 val cur = open
                 if (cur == null) start(ev, t, nowMs)
                 else {
@@ -83,7 +88,14 @@ class SessionDetector(
                 else if (cur.isHvOn) { cur.type = SessionType.CHARGE_ATTEMPT; cur.leftAt = null; ev.add(SessionEvent.TypeChanged(cur.type, nowMs)) }
             }
             PowerState.CHARGE_COMPLETE -> if (o != null && o.isCharge) leave(o, nowMs, SessionOutcome.COMPLETE, overwrite = true)
-            PowerState.STOPPED_BY_BMS -> if (o != null && !o.isDrive) end(ev, nowMs, SessionOutcome.STOPPED_BY_BMS)
+            PowerState.STOPPED_BY_BMS -> when {
+                o == null || o.isDrive -> {}
+                // HV on is not a charge: a BMS stop there ends it like any other leaving of READY, not in red
+                o.isHvOn -> leave(o, nowMs, SessionOutcome.ENDED)
+                // the first stop frame is the end, even if the charge had paused before it
+                o.leftVia != SessionOutcome.STOPPED_BY_BMS || o.leftAt == null -> { o.leftAt = nowMs; o.leftVia = SessionOutcome.STOPPED_BY_BMS }
+                else -> {}
+            }
             PowerState.READY -> {
                 val since = readySince ?: nowMs.also { readySince = it }
                 val outOfPark = s.gear != null && s.gear != 'P'
@@ -124,13 +136,28 @@ class SessionDetector(
         return ev
     }
 
-    /** Closes whatever is open (service stopping). */
-    fun finish(nowMs: Long): List<SessionEvent> {
+    /**
+     * The adapter link has been down past the grace time: the open session ends at [lastFrameMs] as [SessionOutcome.LINK_LOST]
+     * unless it had already ended in a known way (complete, stopped by the BMS).
+     */
+    fun onLinkLost(lastFrameMs: Long): List<SessionEvent> {
         val o = open ?: return emptyList()
         val ev = ArrayList<SessionEvent>(1)
-        end(ev, o.leftAt ?: nowMs, if (o.isAttempt) SessionOutcome.NO_CHARGE else o.leftVia)
+        end(ev, o.leftAt ?: lastFrameMs, lostOutcome(o))
         return ev
     }
+
+    /** Closes whatever is open (service stopping). [linkLost]: the adapter link was down when it stopped. */
+    fun finish(nowMs: Long, linkLost: Boolean = false): List<SessionEvent> {
+        val o = open ?: return emptyList()
+        val ev = ArrayList<SessionEvent>(1)
+        end(ev, o.leftAt ?: nowMs, if (linkLost) lostOutcome(o) else if (o.isAttempt) SessionOutcome.NO_CHARGE else o.leftVia)
+        return ev
+    }
+
+    private fun lostOutcome(o: Open): SessionOutcome =
+        if (o.leftAt != null && (o.leftVia == SessionOutcome.COMPLETE || o.leftVia == SessionOutcome.STOPPED_BY_BMS)) o.leftVia
+        else SessionOutcome.LINK_LOST
 
     private fun start(ev: MutableList<SessionEvent>, t: SessionType, now: Long) {
         open = Open(t, now)
@@ -151,7 +178,11 @@ class SessionDetector(
         val o = open ?: return
         val left = o.leftAt
         if (left != null) {
-            val limit = if (o.isDrive) idleEndMs else chargeEndMs   // HV on and charges: 60 s
+            val limit = when {
+                o.leftVia == SessionOutcome.STOPPED_BY_BMS -> stopHoldMs
+                o.isDrive -> idleEndMs
+                else -> chargeEndMs                                  // HV on and charges: 60 s
+            }
             if (now - left >= limit) end(ev, left, o.leftVia)
         } else if (o.isAttempt) {
             val off = offSince

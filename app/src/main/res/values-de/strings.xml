@@ -171,6 +171,7 @@
     <string name="outcome_stopped">vom Akku gestoppt</string>
     <string name="outcome_no_charge">keine Ladung</string>
     <string name="outcome_ended">beendet</string>
+    <string name="outcome_link_lost">Aufzeichnung verloren (Adapter-Verbindung)</string>
     <string name="outcome_interrupted">unterbrochen (App beendet)</string>
     <string name="session_meta">%1$s · %2$s%3$s</string>
     <string name="share_title">Sitzung teilen</string>
