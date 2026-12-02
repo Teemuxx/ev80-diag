@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BatteryChargingFull
 import androidx.compose.material.icons.filled.Bluetooth
-import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.SaveAlt
@@ -27,14 +26,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
-import android.content.res.Configuration
-import androidx.compose.ui.platform.LocalConfiguration
 import io.github.ev80diag.pipeline.LinkStatus
 import io.github.ev80diag.session.SessionType
 import io.github.ev80diag.signals.SignalFormat
 import io.github.ev80diag.ui.screen.BatteryScreen
 import io.github.ev80diag.ui.screen.LiveScreen
-import io.github.ev80diag.ui.screen.TilesScreen
 import io.github.ev80diag.ui.screen.LiveThresholds
 import io.github.ev80diag.ui.screen.LiveUiBuilder
 import io.github.ev80diag.ui.screen.DetailsScreen
@@ -100,14 +96,13 @@ object NavRequests { val route = MutableStateFlow<String?>(null) }
 
 private data class NavItem(val screen: Screen, val icon: ImageVector, val labelRes: Int)
 
-/** Shown in the bar in portrait (the rest goes into ⋯); in landscape [Screen.Details] joins them. */
-private val BAR_PORTRAIT = listOf(
+/** Shown in the bar (the rest goes into ⋯). */
+private val BAR = listOf(
     NavItem(Screen.Live, Icons.Default.Speed, R.string.nav_live),
-    NavItem(Screen.Tiles, Icons.Default.GridView, R.string.nav_tiles),
     NavItem(Screen.Battery, Icons.Default.ViewModule, R.string.nav_battery),
     NavItem(Screen.Charging, Icons.Default.BatteryChargingFull, R.string.nav_charging),
+    NavItem(Screen.Details, Icons.Default.List, R.string.nav_details),
 )
-private val DETAILS = NavItem(Screen.Details, Icons.Default.List, R.string.nav_details)
 private val MORE = listOf(
     NavItem(Screen.Connect, Icons.Default.Bluetooth, R.string.nav_connect),
     NavItem(Screen.Export, Icons.Default.SaveAlt, R.string.nav_export),
@@ -118,9 +113,8 @@ private val MORE = listOf(
 @Composable
 fun AppNavGraph(vanName: String) {
     val navController = rememberNavController()
-    val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    val bar = if (landscape) BAR_PORTRAIT + DETAILS else BAR_PORTRAIT
-    val more = if (landscape) MORE else listOf(DETAILS) + MORE
+    val bar = BAR
+    val more = MORE
     val state by Recorder.state.collectAsState()
     val ctx = androidx.compose.ui.platform.LocalContext.current
     val settings = androidx.compose.runtime.remember { io.github.ev80diag.settings.AppSettings(ctx) }
@@ -221,7 +215,6 @@ fun AppNavGraph(vanName: String) {
             exitTransition = { when (swipeDir) { 1 -> slideOutHorizontally { -it / 3 } + fadeOut(); -1 -> slideOutHorizontally { it / 3 } + fadeOut(); else -> fadeOut() } },
             popEnterTransition = { fadeIn() }, popExitTransition = { fadeOut() }) {
             composable(Screen.Live.route) { LiveScreen() }
-            composable(Screen.Tiles.route) { TilesScreen() }
             composable(Screen.Battery.route) { BatteryScreen() }
             composable(Screen.Details.route) { DetailsScreen() }
             composable(Screen.Connect.route) { ConnectScreen(onEditVan = { id -> navController.navigate(Screen.VanEdit.of(id)) }) }

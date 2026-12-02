@@ -191,7 +191,6 @@
     <string name="warn_spread_high">Spread high</string>
     <string name="warn_insulation_low">Insulation low</string>
     <string name="nav_live">Live</string>
-    <string name="nav_tiles">Tiles</string>
     <string name="nav_battery">Battery</string>
     <string name="nav_details">Details</string>
     <string name="nav_more">More</string>
@@ -237,10 +236,15 @@
     <string name="tile_range_dash">Range (dash)</string>
     <string name="tile_odometer">Odometer</string>
     <string name="tile_gear_state">Gear / state</string>
+    <string name="tile_cons_session">Consumption, this drive</string>
+    <string name="tile_cons_last_drive">last drive · %1$s km</string>
+    <string name="tile_cons_last_min">Consumption, last … min</string>
+    <string name="tile_cons_last_min_n">Consumption, last %1$s min</string>
+    <string name="tiles_minutes_title">Consumption over the last … minutes</string>
+    <string name="tiles_minutes_hint">1 to 600 minutes of the drive in progress</string>
     <string name="tile_cons_now">Consumption now</string>
     <string name="tile_cons_since_charge">Consumption since last charge</string>
-    <string name="tile_cons_all_time">Consumption, all time</string>
-    <string name="tile_cons_period">Consumption, chosen period</string>
+    <string name="tile_cons_all_time">Consumption, all recorded</string>
     <string name="tile_temp_batt">Battery temperature</string>
     <string name="tile_temp_batt_min_max">Battery min / max</string>
     <string name="tile_v12">12 V battery</string>

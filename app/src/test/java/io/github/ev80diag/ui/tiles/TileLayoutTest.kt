@@ -5,65 +5,62 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TileLayoutTest {
-    @Test fun defaultLayout_whenNothingStored() {
-        assertEquals(TileLayout.DEFAULT, TileLayout.decode(null))
-        assertEquals(8, TileLayout.DEFAULT.size)
-        assertEquals(TileKind.SOC_APP, TileLayout.DEFAULT[0].kind)
-        assertEquals(TileKind.ODOMETER, TileLayout.DEFAULT[7].kind)
+    private val def = TileLayout.LIVE_DEFAULT
+
+    @Test fun liveDefault_isTheSixOf0_5sLive_withBmsSoc() {
+        assertEquals(def, TileLayout.decode(null))
+        assertEquals(listOf(TileKind.SOC_BMS, TileKind.RANGE_APP, TileKind.SPEED, TileKind.CONS_NOW, TileKind.V12, TileKind.TEMP_BATT_AVG),
+            def.map { it.kind })
     }
 
-    @Test fun roundTrip_withPeriod() {
-        val layout = TileLayout.DEFAULT.toMutableList().also { it[5] = TileSpec(TileKind.CONS_PERIOD, 1000, 2000) }
-        assertEquals(layout, TileLayout.decode(TileLayout.encode(layout)))
+    @Test fun roundTrip_withMinutesAndSignal() {
+        val layout = def.toMutableList().also {
+            it[3] = TileSpec(TileKind.CONS_LAST_MIN, minutes = 15)
+            it[4] = TileSpec(TileKind.SIGNAL, key = "dc_link_v")
+        }
+        val text = TileLayout.encode(layout)
+        assertEquals("CONS_LAST_MIN:15", text.split(';')[3])
+        assertEquals("SIGNAL:dc_link_v", text.split(';')[4])
+        assertEquals(layout, TileLayout.decode(text))
     }
 
     @Test fun corruptLayout_fallsBackPerSlot() {
         val l = TileLayout.decode("SOC_APP;NO_SUCH_TILE;SPEED")
-        assertEquals(8, l.size)
+        assertEquals(6, l.size)
         assertEquals(TileKind.SOC_APP, l[0].kind)
-        assertEquals(TileLayout.DEFAULT[1], l[1])
+        assertEquals(def[1], l[1])
         assertEquals(TileKind.SPEED, l[2].kind)
-        for (i in 3 until 8) assertEquals(TileLayout.DEFAULT[i], l[i])
+        for (i in 3 until 6) assertEquals(def[i], l[i])
     }
 
-    /** TEMP_MOTOR was removed (0x302 is not a motor temperature): a stored layout with it falls back in that slot. */
-    @Test fun decode_removedKind_fallsBack() {
-        val l = TileLayout.decode("TEMP_MOTOR;SPEED")
-        assertEquals(TileLayout.DEFAULT[0], l[0])
-        assertEquals(TileKind.SPEED, l[1].kind)
-        assertTrue(TileKind.entries.none { it.name == "TEMP_MOTOR" })
+    /** Removed kinds (TEMP_MOTOR in 0.4, CONS_PERIOD in 0.6) fall back in their slot. */
+    @Test fun decode_removedKinds_fallBack() {
+        val l = TileLayout.decode("TEMP_MOTOR;CONS_PERIOD:1000:2000;SPEED")
+        assertEquals(def[0], l[0]); assertEquals(def[1], l[1])
+        assertEquals(TileKind.SPEED, l[2].kind)
+        assertTrue(TileKind.entries.none { it.name == "TEMP_MOTOR" || it.name == "CONS_PERIOD" })
     }
 
-    @Test fun periodWithoutTimes_fallsBack() {
-        assertEquals(TileLayout.DEFAULT[0], TileLayout.decode("CONS_PERIOD:x:y")[0])
-    }
-
-    /** 0.3 kept one layout per van (tiles_<id>); 0.4 shares one: the first van's old layout carries over. */
-    @Test fun store_sharedFallsBackToOldPerVanKey() {
-        val kv = io.github.ev80diag.data.MapKeyValue()
-        kv.putString("tiles_3", TileLayout.encode(TileLayout.DEFAULT.reversed()))
-        kv.putString("tiles_1", TileLayout.encode(TileLayout.DEFAULT.drop(1) + TileLayout.DEFAULT.first()))
-        val store = TileLayoutStore(kv)
-        assertEquals(TileLayout.DEFAULT.drop(1) + TileLayout.DEFAULT.first(), store.load())
-        store.save(TileLayout.DEFAULT)
-        assertEquals(TileLayout.DEFAULT, store.load())
-    }
-
-    @Test fun signalTile_roundTrip() {
-        val layout = TileLayout.DEFAULT.toMutableList().also { it[2] = TileSpec(TileKind.SIGNAL, key = "dc_link_v") }
-        assertEquals("SIGNAL:dc_link_v", TileLayout.encode(layout).split(';')[2])
-        assertEquals(layout, TileLayout.decode(TileLayout.encode(layout)))
+    @Test fun minutesOutOfRange_fallsBack() {
+        assertEquals(def[0], TileLayout.decode("CONS_LAST_MIN:0")[0])
+        assertEquals(def[0], TileLayout.decode("CONS_LAST_MIN:601")[0])
+        assertEquals(def[0], TileLayout.decode("CONS_LAST_MIN:x")[0])
+        assertEquals(600, TileLayout.decode("CONS_LAST_MIN:600")[0].minutes)
     }
 
     @Test fun signalTile_unknownKey_fallsBackToDefault() {
-        assertEquals(TileLayout.DEFAULT[0], TileLayout.decode("SIGNAL:no_such_signal")[0])
-        assertEquals(TileLayout.DEFAULT[0], TileLayout.decode("SIGNAL")[0])
+        assertEquals(def[0], TileLayout.decode("SIGNAL:no_such_signal")[0])
+        assertEquals(def[0], TileLayout.decode("SIGNAL")[0])
     }
 
-    /** What 0.4 stored must decode exactly as before. */
-    @Test fun oldLayoutString_decodesUnchanged() {
-        val old = "SOC_APP;RANGE_APP;SPEED;POWER;CELLS_MIN_MAX;CONS_NOW;V12;ODOMETER"
-        assertEquals(TileLayout.DEFAULT, TileLayout.decode(old))
-        assertEquals(old, TileLayout.encode(TileLayout.DEFAULT))
+    /** The 8-tile layout of the removed Tiles screen (key "tiles") is not read: Live starts from its default. */
+    @Test fun store_usesItsOwnKey() {
+        val kv = io.github.ev80diag.data.MapKeyValue()
+        kv.putString("tiles", "SPEED;SPEED;SPEED;SPEED;SPEED;SPEED;SPEED;SPEED")
+        val store = TileLayoutStore(kv)
+        assertEquals(def, store.load())
+        val mine = def.reversed()
+        store.save(mine)
+        assertEquals(mine, store.load())
     }
 }

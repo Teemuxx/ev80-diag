@@ -4,7 +4,7 @@ import kotlin.math.abs
 
 /** The order screens follow when the owner swipes sideways: the bottom bar first, then the ⋯ menu. No wrap-around. */
 object ScreenOrder {
-    val ALL: List<Screen> = listOf(Screen.Live, Screen.Tiles, Screen.Battery, Screen.Charging, Screen.Details,
+    val ALL: List<Screen> = listOf(Screen.Live, Screen.Battery, Screen.Charging, Screen.Details,
         Screen.Connect, Screen.Export, Screen.Experimental, Screen.Settings)
 
     /** The route after ([forward]) or before [route], or null at the ends and for screens outside the order (Edit van). */

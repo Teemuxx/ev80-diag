@@ -50,6 +50,8 @@ interface SessionDao {
         "WHERE type = 'DRIVE' AND endMs IS NOT NULL AND profileId = :profileId AND startMs >= :from AND startMs < :to")
     /** Ended drives only; the open one is in RecorderState.drive (its stored totals lag up to a minute). */
     fun driveTotals(profileId: Long, from: Long, to: Long): Flow<DriveTotals>
+    @Query("SELECT * FROM session WHERE profileId = :profileId AND type = 'DRIVE' AND endMs IS NOT NULL ORDER BY startMs DESC LIMIT 1")
+    fun lastDrive(profileId: Long): Flow<SessionEntity?>
     @Query("SELECT * FROM session WHERE profileId = :profileId AND type IN ('CHARGE_AC', 'CHARGE_DC') ORDER BY startMs DESC LIMIT 1")
     fun lastCharge(profileId: Long): Flow<SessionEntity?>
 }

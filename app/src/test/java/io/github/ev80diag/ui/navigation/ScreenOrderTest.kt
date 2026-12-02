@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ScreenOrderTest {
-    @Test fun forwardFromLive_isTiles() = assertEquals(Screen.Tiles.route, ScreenOrder.neighbour(Screen.Live.route, forward = true))
+    @Test fun forwardFromLive_isBattery() = assertEquals(Screen.Battery.route, ScreenOrder.neighbour(Screen.Live.route, forward = true))
 
     @Test fun backFromLive_isNull() = assertNull(ScreenOrder.neighbour(Screen.Live.route, forward = false))
 
@@ -24,7 +24,7 @@ class ScreenOrderTest {
         val routes = ScreenOrder.ALL.map { it.route }
         assertEquals(routes.distinct(), routes)
         val all = Screen::class.java.classes.mapNotNull { c -> runCatching { c.getField("INSTANCE").get(null) as Screen }.getOrNull() }.filter { it !is Screen.VanEdit }
-        assertTrue(all.size >= 9)
+        assertTrue(all.size >= 8)
         assertEquals(all.map { it.route }.toSet(), routes.toSet())
     }
 

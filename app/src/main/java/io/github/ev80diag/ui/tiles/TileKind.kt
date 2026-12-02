@@ -26,9 +26,12 @@ enum class TileKind(val group: TileGroup, val labelRes: Int) {
     ODOMETER(TileGroup.DRIVING, R.string.tile_odometer),
     GEAR_STATE(TileGroup.DRIVING, R.string.tile_gear_state),
     CONS_NOW(TileGroup.DRIVING, R.string.tile_cons_now),
+    /** The open drive, or the last one when none is open. */
+    CONS_SESSION(TileGroup.DRIVING, R.string.tile_cons_session),
+    /** The last [TileSpec.minutes] of the open drive. */
+    CONS_LAST_MIN(TileGroup.DRIVING, R.string.tile_cons_last_min),
     CONS_SINCE_CHARGE(TileGroup.DRIVING, R.string.tile_cons_since_charge),
     CONS_ALL_TIME(TileGroup.DRIVING, R.string.tile_cons_all_time),
-    CONS_PERIOD(TileGroup.DRIVING, R.string.tile_cons_period),
     TEMP_BATT_AVG(TileGroup.TEMPS_12V, R.string.tile_temp_batt),
     TEMP_BATT_MIN_MAX(TileGroup.TEMPS_12V, R.string.tile_temp_batt_min_max),
     V12(TileGroup.TEMPS_12V, R.string.tile_v12),
@@ -39,8 +42,8 @@ enum class TileKind(val group: TileGroup, val labelRes: Int) {
     SIGNAL(TileGroup.ALL_VALUES, R.string.tile_all_values),
 }
 
-/** One tile; [fromMs]/[toMs] only for [TileKind.CONS_PERIOD], [key] only for [TileKind.SIGNAL]. */
-data class TileSpec(val kind: TileKind, val fromMs: Long? = null, val toMs: Long? = null, val key: String? = null) {
+/** One tile; [minutes] only for [TileKind.CONS_LAST_MIN], [key] only for [TileKind.SIGNAL]. */
+data class TileSpec(val kind: TileKind, val minutes: Int? = null, val key: String? = null) {
     /** The tile's title: a signal tile is named after its signal. */
     fun labelRes(): Int = if (kind == TileKind.SIGNAL) SignalTable.all.firstOrNull { it.key == key }?.nameRes ?: kind.labelRes else kind.labelRes
 }

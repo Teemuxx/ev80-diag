@@ -3,6 +3,9 @@ package io.github.ev80diag.ui.screen
 import android.content.res.Configuration
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,6 +21,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -32,6 +38,11 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.ev80diag.R
 import io.github.ev80diag.ui.components.StatusChip
+import io.github.ev80diag.ui.components.TilePicker
+import io.github.ev80diag.ui.components.tileTitle
+import io.github.ev80diag.ui.tiles.TileContext
+import io.github.ev80diag.ui.tiles.TileSpec
+import io.github.ev80diag.ui.tiles.TileValues
 import io.github.ev80diag.ui.components.ValueTile
 import io.github.ev80diag.ui.theme.Blue
 import io.github.ev80diag.ui.theme.StatusCritical
@@ -40,28 +51,49 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-/** Live (spec §5.2): cell health first, then power, then six tiles. */
+/**
+ * Live (spec §5.2): cell health first, then power, then six tiles the owner chooses (long-press; 0.6 replaced the
+ * Tiles screen). Compact enough that all six fit on a phone in portrait; very small screens scroll instead.
+ */
 @Composable
 fun LiveScreen(modifier: Modifier = Modifier, vm: LiveViewModel = viewModel()) {
-    val ui by vm.ui.collectAsState()
-    val s = ui ?: return
+    val ctx by vm.context.collectAsState()
+    val layout by vm.layout.collectAsState()
+    val c = ctx ?: return
+    val s = c.live
+    var picking by remember { mutableStateOf<Int?>(null) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
-    Column(modifier.fillMaxSize().padding(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        StaleLine(s)
-        if (landscape) {
-            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    CellHero(s); PowerBand(s)
+    BoxWithConstraints(modifier.fillMaxSize().padding(8.dp)) {
+        val roomy = maxHeight >= MIN_FIT_HEIGHT
+        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            StaleLine(s)
+            if (landscape) {
+                Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CellHero(s); PowerBand(s)
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        LiveTiles(c, layout, fill = true) { picking = it }
+                    }
                 }
-                Column(Modifier.weight(1f)) { LiveTiles(s, perRow = 2) }
-            }
-        } else {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CellHero(s); PowerBand(s); LiveTiles(s, perRow = 2)
+            } else if (roomy) {
+                CellHero(s); PowerBand(s)
+                LiveTiles(c, layout, fill = true) { picking = it }
+            } else {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CellHero(s); PowerBand(s)
+                    LiveTiles(c, layout, fill = false) { picking = it }
+                }
             }
         }
     }
+    picking?.let { slot ->
+        TilePicker(layout[slot], onPick = { vm.set(slot, it); picking = null }, onDismiss = { picking = null })
+    }
 }
+
+/** Below this the cards and six tiles do not fit; the screen then scrolls with fixed tile heights. */
+private val MIN_FIT_HEIGHT = 480.dp
 
 /** Shown when the values are not live, so old numbers are never taken for current ones. */
 @Composable
@@ -77,13 +109,13 @@ private fun volts(mv: Int?) = mv?.let { "%.3f V".format(it / 1000.0) } ?: "–"
 @Composable
 private fun CellHero(s: LiveUi) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp).alpha(if (s.stale) 0.45f else 1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp).alpha(if (s.stale) 0.45f else 1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(s.minCellNo?.let { stringResource(R.string.live_lowest_cell, it) } ?: stringResource(R.string.live_lowest_cell_plain),
                     fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (s.lowCellLevel != Level.OK) StatusChip(s.lowCellLevel, warnRes = R.string.cell_low, critRes = R.string.cell_low)
             }
-            Text(volts(s.minCellMv), fontSize = 44.sp, style = MaterialTheme.typography.displaySmall)
+            Text(volts(s.minCellMv), fontSize = 34.sp, lineHeight = 36.sp, style = MaterialTheme.typography.displaySmall)
             CellBar(s)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(s.spreadMv?.let { stringResource(R.string.live_spread, it) } ?: "–", fontSize = 15.sp)
@@ -120,12 +152,12 @@ private fun CellBar(s: LiveUi) {
 @Composable
 private fun PowerBand(s: LiveUi) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Row(Modifier.fillMaxWidth().padding(12.dp).alpha(if (s.stale) 0.45f else 1f), verticalAlignment = Alignment.Bottom,
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp).alpha(if (s.stale) 0.45f else 1f), verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.SpaceBetween) {
             Column {
                 Text(stringResource(R.string.live_power), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(s.powerKw?.let { "%.1f kW".format(it) } ?: "–", fontSize = 34.sp)
+                    Text(s.powerKw?.let { "%.1f kW".format(it) } ?: "–", fontSize = 28.sp, lineHeight = 30.sp)
                     if ((s.powerKw ?: 0.0) < -0.05) Text(" " + stringResource(R.string.live_regen), fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 6.dp))
                 }
@@ -138,25 +170,17 @@ private fun PowerBand(s: LiveUi) {
     }
 }
 
+/** The six chosen tiles in three rows of two; [fill]: share the height left on screen. Long-press opens the picker. */
 @Composable
-private fun LiveTiles(s: LiveUi, perRow: Int) {
-    val tiles = listOf(
-        Triple(stringResource(R.string.live_soc_app), s.socApp?.let { "%.0f %%".format(it) } ?: "–",
-            s.socBms?.let { stringResource(R.string.live_soc_bms, "%.1f".format(it)) }),
-        Triple(stringResource(R.string.live_range_app), s.rangeKm?.let { "%.0f km".format(it) } ?: "–",
-            s.rangeDashKm?.let { stringResource(R.string.live_range_dash, "%.0f".format(it)) }),
-        Triple(stringResource(R.string.live_speed), s.speedKmh?.let { "%.0f km/h".format(it) } ?: "–", null),
-        Triple(stringResource(R.string.live_consumption), s.kwhPer100Now?.let { "%.1f".format(it) } ?: "–",
-            stringResource(R.string.live_consumption_sub)),
-        Triple(stringResource(R.string.live_v12), s.v12?.let { "%.1f V".format(it) } ?: "–", null),
-        Triple(stringResource(R.string.live_temps), s.tempBatt?.let { "%.0f °C".format(it) } ?: "–", null),
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        tiles.chunked(perRow).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                row.forEach { (label, value, sub) -> ValueTile(label, value, sub, Modifier.weight(1f), dimmed = s.stale) }
+private fun ColumnScope.LiveTiles(c: TileContext, layout: List<TileSpec>, fill: Boolean, onPick: (Int) -> Unit) {
+    layout.withIndex().chunked(2).forEach { row ->
+        Row(Modifier.fillMaxWidth().then(if (fill) Modifier.weight(1f) else Modifier.height(78.dp)), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            row.forEach { (slot, spec) ->
+                val t = TileValues.of(spec, c)
+                ValueTile(tileTitle(spec), t.value, t.sub?.let { sub -> stringResource(sub.res, *sub.args) },
+                    Modifier.weight(1f).fillMaxHeight(), dimmed = c.live.stale, valueSize = 28.sp, onLongClick = { onPick(slot) })
             }
         }
     }
+    Text(stringResource(R.string.tiles_hint), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
-

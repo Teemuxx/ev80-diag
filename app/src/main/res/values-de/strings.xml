@@ -191,7 +191,6 @@
     <string name="warn_spread_high">Streuung hoch</string>
     <string name="warn_insulation_low">Isolation niedrig</string>
     <string name="nav_live">Live</string>
-    <string name="nav_tiles">Kacheln</string>
     <string name="nav_battery">Batterie</string>
     <string name="nav_details">Details</string>
     <string name="nav_more">Mehr</string>
@@ -237,10 +236,15 @@
     <string name="tile_range_dash">Reichweite (Tacho)</string>
     <string name="tile_odometer">Kilometerstand</string>
     <string name="tile_gear_state">Gang / Zustand</string>
+    <string name="tile_cons_session">Verbrauch, diese Fahrt</string>
+    <string name="tile_cons_last_drive">letzte Fahrt · %1$s km</string>
+    <string name="tile_cons_last_min">Verbrauch, letzte … min</string>
+    <string name="tile_cons_last_min_n">Verbrauch, letzte %1$s min</string>
+    <string name="tiles_minutes_title">Verbrauch der letzten … Minuten</string>
+    <string name="tiles_minutes_hint">1 bis 600 Minuten der laufenden Fahrt</string>
     <string name="tile_cons_now">Verbrauch jetzt</string>
     <string name="tile_cons_since_charge">Verbrauch seit letzter Ladung</string>
-    <string name="tile_cons_all_time">Verbrauch gesamt</string>
-    <string name="tile_cons_period">Verbrauch, gewählter Zeitraum</string>
+    <string name="tile_cons_all_time">Verbrauch, alle Aufzeichnungen</string>
     <string name="tile_temp_batt">Akkutemperatur</string>
     <string name="tile_temp_batt_min_max">Akku min / max</string>
     <string name="tile_v12">12-V-Batterie</string>

@@ -14,8 +14,8 @@ data class TileContext(
     val state: RecorderState,
     val sinceCharge: DriveTotals,
     val allTime: DriveTotals,
-    /** Totals per slot for CONS_PERIOD tiles. */
-    val periods: Map<Int, DriveTotals>,
+    /** The last ended drive, for [TileKind.CONS_SESSION] while no drive is open. */
+    val lastDrive: DriveTotals? = null,
     val locale: Locale = Locale.getDefault(),
 )
 
@@ -39,7 +39,7 @@ object TileValues {
     private const val DASH = "–"
     private const val MIN_KM = 1.0
 
-    fun of(spec: TileSpec, slot: Int, c: TileContext): TileText {
+    fun of(spec: TileSpec, c: TileContext): TileText {
         val l = c.live
         val d = c.state.decoded
         fun f(v: Double?, digits: Int, unit: String = ""): String =
@@ -71,7 +71,13 @@ object TileValues {
             TileKind.CONS_NOW -> TileText(f(l.kwhPer100Now, 1), TileSub(R.string.live_consumption_sub))
             TileKind.CONS_SINCE_CHARGE -> cons(plusOpen(c.sinceCharge))
             TileKind.CONS_ALL_TIME -> cons(plusOpen(c.allTime))
-            TileKind.CONS_PERIOD -> cons(c.periods[slot] ?: DriveTotals(0.0, 0.0))
+            TileKind.CONS_SESSION -> c.state.drive?.let { cons(DriveTotals(it.km, it.kwh)) }
+                ?: c.lastDrive?.let { t -> cons(t).copy(sub = TileSub(R.string.tile_cons_last_drive, String.format(c.locale, "%.0f", t.km))) }
+                ?: TileText(DASH, null)
+            TileKind.CONS_LAST_MIN -> {
+                val w = c.state.drive?.lastMinutes(spec.minutes ?: TileLayout.DEFAULT_MINUTES)
+                TileText(f(w?.kwhPer100, 1), w?.let { TileSub(R.string.tile_cons_km, String.format(c.locale, "%.1f", it.km)) })
+            }
             TileKind.TEMP_BATT_AVG -> TileText(f(l.tempBatt, 0, "°C"), null)
             TileKind.TEMP_BATT_MIN_MAX -> TileText(
                 if (d["temp_min"] != null && d["temp_max"] != null) "${f(d["temp_min"], 0)} / ${f(d["temp_max"], 0)} °C" else DASH, null)
