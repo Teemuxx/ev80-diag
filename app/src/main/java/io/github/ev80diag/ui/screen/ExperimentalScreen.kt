@@ -95,7 +95,7 @@ fun ExperimentalScreen(modifier: Modifier = Modifier) {
     // the raw monitor costs the recorder a little, so it only runs while this screen is in front and asks for it
     androidx.lifecycle.compose.LifecycleResumeEffect(monitorOn) {
         Recorder.setMonitorActive(monitorOn)
-        onPauseOrDispose { Recorder.setMonitorActive(false) }
+        onPauseOrDispose { Recorder.setMonitorActive(false); io.github.ev80diag.ui.components.VoicePlayer.stop() }
     }
     val settings = remember { io.github.ev80diag.settings.AppSettings(ctx) }
     var voiceOn by remember { mutableStateOf(settings.voiceMarks) }

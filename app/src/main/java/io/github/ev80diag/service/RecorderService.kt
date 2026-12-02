@@ -86,7 +86,8 @@ class RecorderService : Service() {
                     Ev80Database.get(this@RecorderService).marks().insert(MarkEntity(profileId = profile.id, sessionId = null,
                         tsMs = System.currentTimeMillis(), text = text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim(),
                         photoPath = photo, audioPath = audio))
-                    if (job?.isActive != true) stopSelf()
+                    // stopSelf(startId) is ignored if a later start (Connect) arrived meanwhile
+                    stopSelf(startId)
                 }
                 return START_NOT_STICKY
             }

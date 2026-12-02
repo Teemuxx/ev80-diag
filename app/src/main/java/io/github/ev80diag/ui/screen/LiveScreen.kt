@@ -64,7 +64,8 @@ fun LiveScreen(modifier: Modifier = Modifier, vm: LiveViewModel = viewModel()) {
     var picking by remember { mutableStateOf<Int?>(null) }
     val landscape = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
     BoxWithConstraints(modifier.fillMaxSize().padding(8.dp)) {
-        val roomy = maxHeight >= MIN_FIT_HEIGHT
+        // a large system font needs more height for the same six tiles
+        val roomy = maxHeight >= MIN_FIT_HEIGHT * maxOf(1f, androidx.compose.ui.platform.LocalDensity.current.fontScale)
         Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             StaleLine(s)
             if (landscape) {

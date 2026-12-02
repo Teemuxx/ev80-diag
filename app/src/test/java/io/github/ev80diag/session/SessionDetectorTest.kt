@@ -173,6 +173,23 @@ class SessionDetectorTest {
     }
 
     @Test
+    fun attemptStoppedByBms_keepsThatOutcome_onStopAndOnDriveOff() {
+        fun attemptThenStop(): Pair<SessionDetector, Long> {
+            val d = SessionDetector()
+            var t = 1_000_000L
+            while (t <= 1_007_000L) { d.onState(VanState(PowerState.PLUGGED, 'P', t), t); t += 1_000 }
+            d.onState(VanState(PowerState.STOPPED_BY_BMS, 'P', t), t)
+            return d to t
+        }
+        val (a, stop) = attemptThenStop()
+        assertEquals(SessionOutcome.STOPPED_BY_BMS, (a.finish(stop + 5_000).single() as SessionEvent.Ended).outcome)
+        val (b, stop2) = attemptThenStop()
+        val ended = b.onState(VanState(PowerState.READY, 'D', stop2 + 5_000), stop2 + 5_000).filterIsInstance<SessionEvent.Ended>().single()
+        assertEquals(SessionOutcome.STOPPED_BY_BMS, ended.outcome)
+        assertEquals(stop2, ended.endMs)
+    }
+
+    @Test
     fun hvOn_bmsStop_endsAsEnded_notStoppedByBms() {
         val d = SessionDetector()
         var t = 1_000_000L

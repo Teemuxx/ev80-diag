@@ -63,7 +63,8 @@ class DriveMetrics {
         lastOdoTs = tsMs
         val lastMinute = minutePoints.lastOrNull()
         if (lastMinute == null || tsMs - lastMinute.tsMs >= MINUTE_MS)
-            minutePoints = (minutePoints + DrivePoint(tsMs, km - firstKm, kwh)).takeLast(MAX_MINUTE_POINTS)
+            // the first checkpoint is the drive's start: energy used before the first odometer frame counts too
+            minutePoints = (minutePoints + DrivePoint(tsMs, km - firstKm, if (minutePoints.isEmpty()) 0.0 else kwh)).takeLast(MAX_MINUTE_POINTS)
         // the odometer moves in 0.1 km steps: standing still (READY with the heater on) adds no point
         if (moved) points.addLast(Point(km, kwh)) else if (points.isNotEmpty()) points[points.size - 1] = Point(km, kwh)
         while (points.size > 2 && km - points[1].km >= RECENT_WINDOW_KM) points.removeFirst()

@@ -58,6 +58,8 @@ class SessionDetector(
     private val Open.isAttempt get() = type == SessionType.CHARGE_ATTEMPT
     private val Open.isDrive get() = type == SessionType.DRIVE
     private val Open.isHvOn get() = type == SessionType.HV_ON
+    /** In the 30 s hold after a BMS stop. */
+    private val Open.stoppedByBms get() = leftAt != null && leftVia == SessionOutcome.STOPPED_BY_BMS
 
     fun onState(s: VanState, nowMs: Long): List<SessionEvent> {
         val ev = ArrayList<SessionEvent>(2)
@@ -112,7 +114,7 @@ class SessionDetector(
                     }
                     else -> {
                         var from = since
-                        if (o != null && o.isAttempt) end(ev, nowMs, SessionOutcome.NO_CHARGE)
+                        if (o != null && o.isAttempt) end(ev, o.leftAt ?: nowMs, if (o.stoppedByBms) o.leftVia else SessionOutcome.NO_CHARGE)
                         if (o != null && o.isCharge) {
                             val chargeEnd = o.leftAt ?: nowMs
                             end(ev, chargeEnd, o.leftVia)
@@ -151,7 +153,11 @@ class SessionDetector(
     fun finish(nowMs: Long, linkLost: Boolean = false): List<SessionEvent> {
         val o = open ?: return emptyList()
         val ev = ArrayList<SessionEvent>(1)
-        end(ev, o.leftAt ?: nowMs, if (linkLost) lostOutcome(o) else if (o.isAttempt) SessionOutcome.NO_CHARGE else o.leftVia)
+        end(ev, o.leftAt ?: nowMs, when {
+            linkLost -> lostOutcome(o)
+            o.isAttempt && !o.stoppedByBms -> SessionOutcome.NO_CHARGE
+            else -> o.leftVia
+        })
         return ev
     }
 

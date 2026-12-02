@@ -36,7 +36,6 @@ object BackupReader {
     /** A backup whose van name is blank restores as this. */
     const val DEFAULT_NAME = "EV80"
 
-    /** The van's name from profile.json, or null when this is not a backup. */
     /** The van name [read] will use, or null when [zip] is not a backup. */
     fun peekName(zip: File): String? = try {
         ZipFile(zip).use { z -> z.getEntry("profile.json")?.let { JSONObject(z.getInputStream(it).bufferedReader().readText()).optString("profileName").ifBlank { DEFAULT_NAME } } }

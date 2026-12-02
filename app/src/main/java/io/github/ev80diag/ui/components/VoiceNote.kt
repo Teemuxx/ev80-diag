@@ -101,6 +101,8 @@ object VoicePlayer {
     private val _playing = MutableStateFlow<String?>(null)
     val playing: StateFlow<String?> = _playing
 
+    fun stop() { player?.release(); player = null; _playing.value = null }
+
     fun toggle(path: String) {
         val wasThis = _playing.value == path
         player?.release(); player = null; _playing.value = null
