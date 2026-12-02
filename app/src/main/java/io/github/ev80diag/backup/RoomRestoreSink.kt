@@ -30,4 +30,5 @@ class RoomRestoreSink(private val ctx: Context, private val db: Ev80Database) : 
 
     override fun file(name: String) = File(File(ctx.filesDir, "sessions").apply { mkdirs() }, "${prefix}_$name")
     override fun photoFile(name: String) = File(File(ctx.filesDir, "photos").apply { mkdirs() }, "${prefix}_$name")
+    override fun audioFile(name: String) = File(File(ctx.filesDir, "audio").apply { mkdirs() }, "${prefix}_$name")
 }

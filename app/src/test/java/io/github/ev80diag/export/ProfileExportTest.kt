@@ -69,10 +69,12 @@ class ProfileExportTest {
     }
 
     @Test fun marksCsv_hasPhotoColumn() {
-        val rows = ProfileExport.marksCsv(listOf(MarkEntity(1, 1, 2, 9_000, "dash", photoPath = "/x/photos/m_1.jpg"), MarkEntity(2, 1, null, 9_500, "none"))).toList()
-        assertEquals("ts_ms,session_id,text,photo", rows[0])
-        assertEquals("9000,2,dash,m_1.jpg", rows[1])
-        assertEquals("9500,,none,", rows[2])
+        val rows = ProfileExport.marksCsv(listOf(MarkEntity(1, 1, 2, 9_000, "dash", photoPath = "/x/photos/m_1.jpg"),
+            MarkEntity(2, 1, null, 9_500, "none"), MarkEntity(3, 1, 2, 9_900, "said", audioPath = "/x/audio/m_3.m4a"))).toList()
+        assertEquals("ts_ms,session_id,text,photo,audio", rows[0])
+        assertEquals("9000,2,dash,m_1.jpg,", rows[1])
+        assertEquals("9500,,none,,", rows[2])
+        assertEquals("9900,2,said,,m_3.m4a", rows[3])
     }
 
     @Test fun write_includesPhotos() {
@@ -99,7 +101,7 @@ class ProfileExportTest {
         ZipFile(out).use { z ->
             val names = z.entries().toList().map { it.name }
             assertEquals(listOf("profile.json", "sessions.csv", "marks.csv", "sessions/2_ev80_ET_20261103_1950_drive.ev80", "cells.csv.gz"), names)
-            assertEquals(listOf("ts_ms,session_id,text,photo", "9000,2,\"range dropped, 120 km\","),
+            assertEquals(listOf("ts_ms,session_id,text,photo,audio", "9000,2,\"range dropped, 120 km\",,"),
                 z.getInputStream(z.getEntry("marks.csv")).reader().readLines())
             assertArrayEquals(byteArrayOf(1, 2, 3, 4), z.getInputStream(z.getEntry("sessions/2_ev80_ET_20261103_1950_drive.ev80")).readBytes())
             assertTrue(z.getInputStream(z.getEntry("profile.json")).reader().readText().contains("\"ET\""))

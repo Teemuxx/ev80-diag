@@ -106,7 +106,7 @@ class Pipeline(
     /** Owner input for the decode consumer, so it is ordered with the frames. */
     private sealed interface Ctl {
         data class Choose(val profileId: Long) : Ctl
-        data class Mark(val tsMs: Long, val text: String, val photoPath: String? = null) : Ctl
+        data class Mark(val tsMs: Long, val text: String, val photoPath: String? = null, val audioPath: String? = null) : Ctl
         data object MonitorBaseline : Ctl
     }
 
@@ -122,7 +122,8 @@ class Pipeline(
     private fun post(c: Ctl) { ctl.add(c); wake?.trySend(clock()) }
 
     /** Saves a timestamped note (database, and the open session's marks file when there is a raw log). */
-    fun mark(text: String, photoPath: String? = null) = post(Ctl.Mark(clock(), text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim(), photoPath))
+    fun mark(text: String, photoPath: String? = null, audioPath: String? = null) =
+        post(Ctl.Mark(clock(), text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim(), photoPath, audioPath))
 
     /** Raw monitor (Experimental screen): fed in the decode loop only while [monitorActive], so it costs nothing otherwise. */
     @Volatile var monitorActive = false
@@ -452,10 +453,13 @@ class Pipeline(
                 }
                 is Ctl.MonitorBaseline -> rawMonitor.setBaseline()
                 is Ctl.Mark -> {
-                    rawMonitor.setBaseline()           // a mark is the "before" of whatever the owner does next
-                    repo.addMark(MarkEntity(profileId = _profileId.value, sessionId = openId, tsMs = c.tsMs, text = c.text, photoPath = c.photoPath))
-                    // laptop tools read the .marks file: name the photo there too
-                    cmds.send(RawCmd.Mark(c.tsMs, c.photoPath?.let { "${c.text} [photo ${File(it).name}]" } ?: c.text))
+                    // a mark is the "before" of whatever the owner does next; with the monitor off there is nothing to keep
+                    if (monitorActive) rawMonitor.setBaseline()
+                    val m = MarkEntity(profileId = _profileId.value, sessionId = openId, tsMs = c.tsMs, text = c.text,
+                        photoPath = c.photoPath, audioPath = c.audioPath)
+                    repo.addMark(m)
+                    // laptop tools read the .marks file: name the photo and voice note there too
+                    cmds.send(RawCmd.Mark(c.tsMs, m.line()))
                 }
             }
         }

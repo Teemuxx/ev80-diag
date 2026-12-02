@@ -77,7 +77,7 @@ object VanRestore {
     }
 
     private fun deleteRestoredFiles(app: Context, id: Long) =
-        restoredFiles(listOf(File(app.filesDir, "sessions"), File(app.filesDir, "photos")), id).forEach { it.delete() }
+        restoredFiles(listOf(File(app.filesDir, "sessions"), File(app.filesDir, "photos"), File(app.filesDir, "audio")), id).forEach { it.delete() }
 
     /** From app start (never while a restore runs in this process): removes what a killed restore left behind. */
     suspend fun recoverAtStart(ctx: Context) = withContext(Dispatchers.IO) {

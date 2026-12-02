@@ -380,4 +380,13 @@
     <string name="exp_raw_needs_connection">Connect first to record.</string>
     <string name="exp_raw_delete">Delete recording</string>
     <string name="exp_raw_delete_q">Delete %1$s?</string>
+    <string name="mark_voice_record">Record a voice note</string>
+    <string name="mark_voice_stop">Stop</string>
+    <string name="mark_voice_play">Play</string>
+    <string name="mark_voice_recorded">voice note</string>
+    <string name="mark_voice_default">voice note</string>
+    <string name="mark_voice_denied">No microphone permission: the voice note can\'t be recorded.</string>
+    <string name="mark_voice_failed">The voice note could not be recorded.</string>
+    <string name="exp_voice_marks">Voice notes in \"Mark a moment\"</string>
+    <string name="exp_voice_hint">Adds a record button to the mark dialog (up to 5 minutes, m4a). The note is shared with the session and in backups, for transcription later. Keep the app in front while recording.</string>
 </resources>

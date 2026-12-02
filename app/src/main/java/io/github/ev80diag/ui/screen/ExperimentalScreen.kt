@@ -92,8 +92,14 @@ fun ExperimentalScreen(modifier: Modifier = Modifier) {
     val rows by Recorder.monitor.collectAsState()
     val time = remember { DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT) }
 
-    // the raw monitor costs the recorder a little, so it only runs while this screen asks for it
-    DisposableEffect(monitorOn) { Recorder.setMonitorActive(monitorOn); onDispose { Recorder.setMonitorActive(false) } }
+    // the raw monitor costs the recorder a little, so it only runs while this screen is in front and asks for it
+    androidx.lifecycle.compose.LifecycleResumeEffect(monitorOn) {
+        Recorder.setMonitorActive(monitorOn)
+        onPauseOrDispose { Recorder.setMonitorActive(false) }
+    }
+    val settings = remember { io.github.ev80diag.settings.AppSettings(ctx) }
+    var voiceOn by remember { mutableStateOf(settings.voiceMarks) }
+    val playing by io.github.ev80diag.ui.components.VoicePlayer.playing.collectAsState()
 
     Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         RawRecordingSection(connected)
@@ -101,12 +107,22 @@ fun ExperimentalScreen(modifier: Modifier = Modifier) {
         Heading(R.string.exp_marks)
         Button({ marking = true }, Modifier.fillMaxWidth(), enabled = connected) { Text(stringResource(R.string.exp_mark_button)) }
         if (!connected) Text(stringResource(R.string.exp_mark_needs_connection), style = MaterialTheme.typography.bodySmall)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Switch(voiceOn, { voiceOn = it; settings.voiceMarks = it })
+            Text(stringResource(R.string.exp_voice_marks), Modifier.weight(1f))
+        }
+        Text(stringResource(R.string.exp_voice_hint), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (marks.isEmpty()) Text(stringResource(R.string.exp_no_marks), style = MaterialTheme.typography.bodySmall)
         marks.forEach { m ->
             Row(Modifier.fillMaxWidth().then(if (m.photoPath != null) Modifier.clickable { photoOf = m } else Modifier),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("${time.format(Date(m.tsMs))}  ${m.text}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                 if (m.photoPath != null) Text("📷 " + stringResource(R.string.exp_photo), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                m.audioPath?.let { a ->
+                    TextButton({ io.github.ev80diag.ui.components.VoicePlayer.toggle(a) }) {
+                        Text("🎤 " + stringResource(if (playing == a) R.string.mark_voice_stop else R.string.mark_voice_play), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
             }
         }
 

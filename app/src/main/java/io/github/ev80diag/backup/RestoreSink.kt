@@ -20,4 +20,6 @@ interface RestoreSink {
     fun file(name: String): File
     /** Where a mark photo called [name] goes. */
     fun photoFile(name: String): File
+    /** Where a mark's voice note called [name] goes. */
+    fun audioFile(name: String): File
 }

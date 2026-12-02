@@ -19,7 +19,7 @@ object SessionAdmin {
     fun canDelete(s: SessionEntity, openSessionId: Long?): Boolean = s.id != openSessionId
 
     fun filesOf(s: SessionEntity, marks: List<MarkEntity>): List<File> =
-        (listOfNotNull(s.rawLogPath, s.marksPath) + marks.mapNotNull { it.photoPath }).map(::File)
+        (listOfNotNull(s.rawLogPath, s.marksPath).map(::File) + marks.flatMap { it.files() })
 
     /** False when [id] is the recording session (or gone); the rows go in one transaction, the files after it. */
     suspend fun delete(ctx: Context, id: Long, openSessionId: Long?): Boolean = withContext(Dispatchers.IO) {

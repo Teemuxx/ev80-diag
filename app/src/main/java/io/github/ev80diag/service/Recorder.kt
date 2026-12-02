@@ -52,6 +52,7 @@ object Recorder {
     const val EXTRA_SPEED = "speed"
     const val EXTRA_TEXT = "text"
     const val EXTRA_PHOTO = "photo"
+    const val EXTRA_AUDIO = "audio"
 
     private fun send(ctx: Context, action: String, fill: Intent.() -> Unit = {}) =
         ContextCompat.startForegroundService(ctx, Intent(ctx, RecorderService::class.java).setAction(action).apply(fill))
@@ -66,6 +67,7 @@ object Recorder {
         if (state.value.link == LinkStatus.DISCONNECTED || state.value.link == LinkStatus.REFUSED) ActiveProfile.set(ctx, id)
         else ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_CHOOSE_PROFILE).putExtra(EXTRA_PROFILE_ID, id))
     }
-    fun mark(ctx: Context, text: String, photoPath: String? = null) =
-        ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_MARK).putExtra(EXTRA_TEXT, text).putExtra(EXTRA_PHOTO, photoPath))
+    fun mark(ctx: Context, text: String, photoPath: String? = null, audioPath: String? = null) =
+        ctx.startService(Intent(ctx, RecorderService::class.java).setAction(ACTION_MARK).putExtra(EXTRA_TEXT, text)
+            .putExtra(EXTRA_PHOTO, photoPath).putExtra(EXTRA_AUDIO, audioPath))
 }

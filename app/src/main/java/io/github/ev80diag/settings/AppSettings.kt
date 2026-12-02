@@ -63,6 +63,10 @@ class AppSettings(private val prefs: SharedPreferences) {
     var firstStartDone: Boolean
         get() = prefs.getBoolean("first_start_done", false)
         set(v) = prefs.edit().putBoolean("first_start_done", v).apply()
+    /** Experimental: the Mark dialog can record a voice note (needs the microphone permission). Off by default. */
+    var voiceMarks: Boolean
+        get() = prefs.getBoolean("voice_marks", false)
+        set(v) = prefs.edit().putBoolean("voice_marks", v).apply()
     /** Off by default: the update hint is the app's only use of the internet. */
     var updateCheck: Boolean
         get() = prefs.getBoolean("update_check", UPDATE_CHECK_DEFAULT)

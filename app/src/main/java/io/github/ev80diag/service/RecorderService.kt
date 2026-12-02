@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import io.github.ev80diag.DebugLog
 import io.github.ev80diag.R
 import io.github.ev80diag.data.store.Ev80Database
+import io.github.ev80diag.data.store.MarkEntity
 import io.github.ev80diag.data.store.RoomSessionRepository
 import io.github.ev80diag.pipeline.LinkStatus
 import io.github.ev80diag.pipeline.Pipeline
@@ -74,7 +75,21 @@ class RecorderService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {     // these two come by startService, never need the foreground promotion
             Recorder.ACTION_STOP -> { stopRecording(); stopSelf(); return START_NOT_STICKY }
-            Recorder.ACTION_MARK -> { pipeline?.mark(intent.getStringExtra(Recorder.EXTRA_TEXT).orEmpty(), intent.getStringExtra(Recorder.EXTRA_PHOTO)); return START_STICKY }
+            Recorder.ACTION_MARK -> {
+                val text = intent.getStringExtra(Recorder.EXTRA_TEXT).orEmpty()
+                val photo = intent.getStringExtra(Recorder.EXTRA_PHOTO); val audio = intent.getStringExtra(Recorder.EXTRA_AUDIO)
+                val p = pipeline
+                if (p != null) { p.mark(text, photo, audio); return START_STICKY }
+                // no recording (the link dropped while the dialog was open): keep the mark and its files anyway
+                scope.launch {
+                    val profile = ActiveProfile.current(this@RecorderService)
+                    Ev80Database.get(this@RecorderService).marks().insert(MarkEntity(profileId = profile.id, sessionId = null,
+                        tsMs = System.currentTimeMillis(), text = text.replace(Regex("\\s*[\\r\\n]+\\s*"), " ").trim(),
+                        photoPath = photo, audioPath = audio))
+                    if (job?.isActive != true) stopSelf()
+                }
+                return START_NOT_STICKY
+            }
             Recorder.ACTION_MANUAL_START -> { pipeline.takeIf { !replaying }?.startManualRecording(); return START_STICKY }
             Recorder.ACTION_MANUAL_STOP -> { pipeline?.stopManualRecording(); return START_STICKY }
             Recorder.ACTION_MONITOR_BASELINE -> { pipeline?.monitorBaseline(); return START_STICKY }

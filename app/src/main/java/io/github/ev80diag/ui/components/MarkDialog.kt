@@ -46,6 +46,16 @@ import java.util.Date
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.SystemClock
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.lifecycle.viewmodel.compose.viewModel
+import io.github.ev80diag.settings.AppSettings
+import io.github.ev80diag.ui.theme.StatusCritical
+import kotlinx.coroutines.delay
 
 /** "Mark a moment": a note saved with the exact time into the open session (spec §5.9), plus the van's last marks. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -77,7 +87,34 @@ fun MarkDialog(onDismiss: () -> Unit) {
             photoPath = next.path; busy = next.busy
         }
     }
-    fun dismiss() { if (!photo.canFinish) return; photoPath?.let { File(it).delete() }; onDismiss() }   // cancelled: no orphan photo stays behind
+    // voice note (Experimental switch): recorded here, kept only when the mark is saved
+    val voiceOn = remember { AppSettings(ctx).voiceMarks }
+    val voice: VoiceNoteModel = viewModel()
+    val vs by voice.state.collectAsState()
+    val recording = vs.recordingSinceMs != null
+    var micDenied by remember { mutableStateOf(false) }
+    val mic = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        micDenied = !granted
+        if (granted) voice.start()
+    }
+    fun record() {
+        if (ctx.checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) voice.start()
+        else mic.launch(Manifest.permission.RECORD_AUDIO)
+    }
+    // the microphone only records while the app is in front: keep the screen on meanwhile
+    val view = LocalView.current
+    DisposableEffect(recording) { view.keepScreenOn = recording; onDispose { view.keepScreenOn = false } }
+    var now by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    LaunchedEffect(vs.recordingSinceMs) { while (vs.recordingSinceMs != null) { now = SystemClock.elapsedRealtime(); delay(500) } }
+    val canFinish = photo.canFinish && !recording
+
+    fun dismiss() {   // cancelled: no orphan photo or voice note stays behind
+        if (!photo.canFinish) return
+        photoPath?.let { File(it).delete() }
+        voice.reset(keepFile = false)
+        onDismiss()
+    }
+    val voiceDefault = stringResource(R.string.mark_voice_default)
     val recent by remember {
         ActiveProfile.flow(ctx).flatMapLatest { p -> if (p == null) flowOf(emptyList()) else Ev80Database.get(ctx).marks().recent(p.id, 5) }
     }.collectAsState(emptyList())
@@ -103,13 +140,38 @@ fun MarkDialog(onDismiss: () -> Unit) {
                     camera.launch(FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", tmp))
                 }, enabled = photo.canFinish) { Text(stringResource(if (photoPath == null) R.string.mark_photo_add else R.string.mark_photo_retake)) }
                 if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                if (voiceOn) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val since = vs.recordingSinceMs
+                    when {
+                        since != null -> {
+                            Text("● " + (now - since).coerceAtLeast(0).let { "%d:%02d".format(it / 60_000, it / 1000 % 60) },
+                                color = StatusCritical, modifier = Modifier.weight(1f))
+                            TextButton({ voice.stop() }) { Text(stringResource(R.string.mark_voice_stop)) }
+                        }
+                        vs.path != null -> {
+                            Text("\uD83C\uDFA4 " + stringResource(R.string.mark_voice_recorded), Modifier.weight(1f))
+                            TextButton({ voice.togglePlay() }) { Text(stringResource(if (vs.playing) R.string.mark_voice_stop else R.string.mark_voice_play)) }
+                            TextButton({ voice.reset(keepFile = false) }) { Text(stringResource(R.string.mark_photo_remove)) }
+                        }
+                        else -> TextButton({ record() }, enabled = photo.canFinish) { Text(stringResource(R.string.mark_voice_record)) }
+                    }
+                }
+                if (voiceOn && (micDenied || vs.failed)) Text(stringResource(if (micDenied) R.string.mark_voice_denied else R.string.mark_voice_failed),
+                    style = MaterialTheme.typography.bodySmall)
                 if (recent.isNotEmpty()) {
                     Text(stringResource(R.string.mark_recent), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
-                    recent.forEach { m -> Text("${time.format(Date(m.tsMs))}  ${m.text}" + if (m.photoPath != null) "  \uD83D\uDCF7" else "", style = MaterialTheme.typography.bodySmall) }
+                    recent.forEach { m -> Text("${time.format(Date(m.tsMs))}  ${m.text}" + (if (m.photoPath != null) "  \uD83D\uDCF7" else "") +
+                        (if (m.audioPath != null) "  \uD83C\uDFA4" else ""), style = MaterialTheme.typography.bodySmall) }
                 }
             }
         },
-        confirmButton = { TextButton({ Recorder.mark(ctx, text.trim(), photoPath); onDismiss() }, enabled = text.isNotBlank() && photo.canFinish) { Text(stringResource(R.string.btn_save)) } },
-        dismissButton = { TextButton(::dismiss, enabled = photo.canFinish) { Text(stringResource(android.R.string.cancel)) } },
+        confirmButton = {
+            TextButton({
+                Recorder.mark(ctx, text.trim().ifEmpty { voiceDefault }, photoPath, vs.path)
+                voice.reset(keepFile = true)
+                onDismiss()
+            }, enabled = (text.isNotBlank() || vs.path != null) && canFinish) { Text(stringResource(R.string.btn_save)) }
+        },
+        dismissButton = { TextButton(::dismiss, enabled = canFinish) { Text(stringResource(android.R.string.cancel)) } },
     )
 }

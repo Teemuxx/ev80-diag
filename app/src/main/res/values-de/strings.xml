@@ -380,4 +380,13 @@
     <string name="exp_raw_needs_connection">Zum Aufzeichnen zuerst verbinden.</string>
     <string name="exp_raw_delete">Aufzeichnung löschen</string>
     <string name="exp_raw_delete_q">%1$s löschen?</string>
+    <string name="mark_voice_record">Sprachnotiz aufnehmen</string>
+    <string name="mark_voice_stop">Stopp</string>
+    <string name="mark_voice_play">Abspielen</string>
+    <string name="mark_voice_recorded">Sprachnotiz</string>
+    <string name="mark_voice_default">Sprachnotiz</string>
+    <string name="mark_voice_denied">Keine Mikrofon-Berechtigung: Die Sprachnotiz kann nicht aufgenommen werden.</string>
+    <string name="mark_voice_failed">Die Sprachnotiz konnte nicht aufgenommen werden.</string>
+    <string name="exp_voice_marks">Sprachnotizen bei „Moment markieren“</string>
+    <string name="exp_voice_hint">Fügt dem Markieren-Dialog eine Aufnahme-Taste hinzu (bis 5 Minuten, m4a). Die Notiz wird mit der Sitzung geteilt und gesichert, zum späteren Abschreiben. Die App beim Aufnehmen im Vordergrund lassen.</string>
 </resources>

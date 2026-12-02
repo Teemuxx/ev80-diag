@@ -28,7 +28,20 @@ data class MarkEntity(
     val text: String,
     /** A photo of the dash taken with the mark (file in filesDir/photos). */
     @ColumnInfo(defaultValue = "NULL") val photoPath: String? = null,
-)
+    /** A voice note recorded with the mark (file in filesDir/audio, m4a), for transcription later. Database v5. */
+    @ColumnInfo(defaultValue = "NULL") val audioPath: String? = null,
+) {
+    /** The files that belong to this mark (photo, voice note). */
+    fun files(): List<java.io.File> = listOfNotNull(photoPath, audioPath).map { java.io.File(it) }
+
+    /** The `.marks` line text: laptop tools find the photo and voice note by these suffixes. */
+    fun line(): String = lineOf(text, photoPath, audioPath)
+
+    companion object {
+        fun lineOf(text: String, photoPath: String?, audioPath: String?): String = text +
+            (photoPath?.let { " [photo ${java.io.File(it).name}]" } ?: "") + (audioPath?.let { " [audio ${java.io.File(it).name}]" } ?: "")
+    }
+}
 
 /** [type]/[outcome] hold the names of session.SessionType / SessionOutcome. */
 @Entity(tableName = "session", indices = [Index("startMs")])

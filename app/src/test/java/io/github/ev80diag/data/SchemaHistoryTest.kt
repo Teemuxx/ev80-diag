@@ -31,4 +31,12 @@ class SchemaHistoryTest {
 
     /** The identity hash of the 0.4.0 database (commit e0f2779): the schema file for version 3 must stay exactly that. */
     @Test fun v3_isTheShippedSchema() = assertEquals("63a5119c054357d49a551bbe58836423", hash(3))
+
+    /** The 0.5 database (commit b23ce20); 0.6 added the mark's voice note in version 5. */
+    @Test fun v4_isTheShippedSchema() = assertEquals("734f5041d8a21e9295e5bc2d26dd0054", hash(4))
+
+    @Test fun v4_markHasNoAudioColumn_v5Has() {
+        assertTrue(columns(4, "mark").none { it == "audioPath" })
+        assertTrue(columns(5, "mark").contains("audioPath"))
+    }
 }

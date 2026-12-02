@@ -34,7 +34,7 @@ object VanAdmin {
         if (others.isEmpty()) return@withContext false
         if (ActiveProfile.flow(ctx).value?.id == id) ActiveProfile.set(ctx, others.first().id)
         val sessions = db.sessions().listForProfile(id)
-        val files = sessions.flatMap { s -> listOfNotNull(s.rawLogPath, s.marksPath) } + db.marks().listForProfile(id).mapNotNull { it.photoPath }
+        val files = sessions.flatMap { s -> listOfNotNull(s.rawLogPath, s.marksPath) } + db.marks().listForProfile(id).flatMap { m -> listOfNotNull(m.photoPath, m.audioPath) }
         db.withTransaction {                    // all or nothing; the files go after the commit
             db.samples().deleteForProfile(id)       // before the sessions: it finds the samples through them
             db.sessions().deleteForProfile(id)

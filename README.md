@@ -14,8 +14,16 @@ silent monitor mode, gs_usb adapters in listen-only mode; plain ELM327 clones ar
 
 ## Screens
 
-Live · Tiles · Battery (cell heatmap and history) · Charging · Details (every decoded signal with its
-CAN source) · Connect · Export & Debug · Settings. English and German.
+Live (with six tiles you choose) · Battery (cell heatmap and history) · Charging · Details (every decoded
+signal with its CAN source) · Connect · Export & Debug · Experimental · Settings. English and German.
+
+## Permissions
+
+- Bluetooth (connect) or USB: the adapter.
+- Notifications: the recording notification.
+- Internet: only for the optional update hint (off by default; one request a day at most).
+- Microphone: only for the optional voice notes on marks (Experimental, off by default). Asked for the first
+  time you tap Record; recordings stay on the phone unless you share a session or a backup.
 
 ## Build
 

@@ -83,6 +83,12 @@ class BundleWriterTest {
         assertEquals(listOf("(1793273400.123000) MARK range dropped"), BundleWriter.marksLines(listOf(m)))
     }
 
+    /** Like the live .marks file: laptop tools find the photo and the voice note by the suffixes. */
+    @Test fun marksLines_namePhotoAndAudio() {
+        val m = io.github.ev80diag.data.store.MarkEntity(1, 1, 3, 1_793_273_400_000, "dash", photoPath = "/p/m_1.jpg", audioPath = "/a/m_1.m4a")
+        assertEquals(listOf("(1793273400.000000) MARK dash [photo m_1.jpg] [audio m_1.m4a]"), BundleWriter.marksLines(listOf(m)))
+    }
+
     /** A drive without a raw log has no marks file: its marks come from the database. */
     @Test fun bundle_marksFromDatabase_whenNoFile() {
         val dir = tmp()
@@ -94,7 +100,11 @@ class BundleWriterTest {
     @Test fun bundle_includesMarkPhotos() {
         val dir = tmp()
         val photo = File(dir, "m_1.jpg").apply { writeBytes(byteArrayOf(5, 6)) }
-        val out = BundleWriter.write(File(dir, "p.ev80"), meta, null, null, emptySequence(), emptyList(), listOf(photo))
-        ZipFile(out).use { z -> assertArrayEquals(byteArrayOf(5, 6), z.getInputStream(z.getEntry("photos/m_1.jpg")).readBytes()) }
+        val voice = File(dir, "m_1.m4a").apply { writeBytes(byteArrayOf(8)) }
+        val out = BundleWriter.write(File(dir, "p.ev80"), meta, null, null, emptySequence(), emptyList(), listOf(photo), listOf(voice))
+        ZipFile(out).use { z ->
+            assertArrayEquals(byteArrayOf(5, 6), z.getInputStream(z.getEntry("photos/m_1.jpg")).readBytes())
+            assertArrayEquals(byteArrayOf(8), z.getInputStream(z.getEntry("audio/m_1.m4a")).readBytes())
+        }
     }
 }

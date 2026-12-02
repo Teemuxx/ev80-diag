@@ -60,15 +60,20 @@ object BackupReader {
                         newIds[s.id] = restoreSession(z, s, pid, sink, tmpDir)
                     }
                 }
-                val photos = z.entries().asSequence().filter { it.name.startsWith("photos/") && !it.isDirectory }
-                    .associate { it.name.removePrefix("photos/") to it }
+                fun folder(dir: String) = z.entries().asSequence().filter { it.name.startsWith("$dir/") && !it.isDirectory }
+                    .associate { it.name.removePrefix("$dir/") to it }
+                val photos = folder("photos")
+                val audio = folder("audio")          // 0.6 and later; older backups have no audio column
                 z.entry("marks.csv")?.let { e ->
                     for (row in rows(z, e)) {
-                        val file = row.getOrNull(3)?.takeIf { it.isNotEmpty() && it in photos }?.let { name ->
+                        val photo = row.getOrNull(3)?.takeIf { it.isNotEmpty() && it in photos }?.let { name ->
                             sink.photoFile(name).also { f -> z.getInputStream(photos.getValue(name)).use { it.copyToFile(f) } }
                         }
+                        val voice = row.getOrNull(4)?.takeIf { it.isNotEmpty() && it in audio }?.let { name ->
+                            sink.audioFile(name).also { f -> z.getInputStream(audio.getValue(name)).use { it.copyToFile(f) } }
+                        }
                         sink.mark(MarkEntity(profileId = pid, sessionId = row[1].toLongOrNull()?.let { newIds[it] }, tsMs = row[0].toLong(),
-                            text = row[2], photoPath = file?.path))
+                            text = row[2], photoPath = photo?.path, audioPath = voice?.path))
                     }
                 }
                 z.entry("cells.csv.gz")?.let { e ->

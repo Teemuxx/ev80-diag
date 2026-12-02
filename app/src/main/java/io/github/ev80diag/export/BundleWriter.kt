@@ -29,10 +29,11 @@ data class SessionMeta(
  * The `.ev80` share bundle: a zip with session.json, can.log.gz (the raw candump text, stored as is
  * because it is already gzip), session.marks and samples.csv.gz. Entries without data are left out.
  * session.marks is the marks file written next to the raw log, or, without one, made from the database [markRows].
+ * Mark photos go under photos/, voice notes under audio/.
  */
 object BundleWriter {
     fun write(out: File, meta: SessionMeta, rawLog: File?, marks: File?, samplesCsv: Sequence<String>,
-              markRows: List<MarkEntity> = emptyList(), photos: List<File> = emptyList()): File {
+              markRows: List<MarkEntity> = emptyList(), photos: List<File> = emptyList(), audio: List<File> = emptyList()): File {
         ZipOutputStream(out.outputStream().buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("session.json")); zip.write(json(meta).toByteArray(Charsets.UTF_8)); zip.closeEntry()
             if (rawLog != null && rawLog.exists()) {
@@ -47,9 +48,10 @@ object BundleWriter {
                 marksLines(markRows).forEach { zip.write((it + "\n").toByteArray(Charsets.UTF_8)) }
                 zip.closeEntry()
             }
-            if (photos.isNotEmpty()) {
-                zip.setLevel(Deflater.NO_COMPRESSION)       // jpeg
+            if (photos.isNotEmpty() || audio.isNotEmpty()) {
+                zip.setLevel(Deflater.NO_COMPRESSION)       // jpeg and m4a are compressed already
                 for (p in photos.filter { it.exists() }) { zip.putNextEntry(ZipEntry("photos/${p.name}")); p.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
+                for (a in audio.filter { it.exists() }) { zip.putNextEntry(ZipEntry("audio/${a.name}")); a.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
                 zip.setLevel(Deflater.DEFAULT_COMPRESSION)
             }
             zip.putNextEntry(ZipEntry("samples.csv.gz"))
@@ -62,7 +64,8 @@ object BundleWriter {
         return out
     }
 
-    fun marksLines(marks: List<MarkEntity>): List<String> = marks.map { RawLogWriter.markLine(it.tsMs, it.text) }
+    /** Like the live `.marks` file: with the ` [photo …]` and ` [audio …]` suffixes. */
+    fun marksLines(marks: List<MarkEntity>): List<String> = marks.map { RawLogWriter.markLine(it.tsMs, it.line()) }
 
     fun json(m: SessionMeta): String = buildString {
         append("{\n")

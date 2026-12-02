@@ -39,12 +39,14 @@ object SessionExporter {
             ExportFormat.BUNDLE -> {
                 val version = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
                 val meta = SessionMeta(appVersion = version, adapter = s.adapterName ?: s.adapterKind,
-                    timestampResolutionMs = when (s.adapterKind) { "GS_USB" -> 10; "REPLAY" -> 1; else -> 200 },
+                    // the LX's times are chunk arrival times (one per 0.2 s read), written to the millisecond
+                    timestampResolutionMs = when (s.adapterKind) { "GS_USB" -> 10; else -> 1 },
                     type = s.type, outcome = s.outcome, startMs = s.startMs, endMs = s.endMs, chargerName = s.chargerName,
                     chargedKwh = s.chargedKwh, framesTotal = s.framesTotal, droppedFrames = s.droppedFrames, profileName = profile)
                 val markRows = db.marks().forSession(s.id)
                 val photos = if (withPhotos) markRows.mapNotNull { it.photoPath }.map(::File) else emptyList()
-                BundleWriter.write(File(dir, "$base.ev80"), meta, raw, s.marksPath?.let(::File), samplesCsv(samples), markRows, photos)
+                val audio = if (withPhotos) markRows.mapNotNull { it.audioPath }.map(::File) else emptyList()
+                BundleWriter.write(File(dir, "$base.ev80"), meta, raw, s.marksPath?.let(::File), samplesCsv(samples), markRows, photos, audio)
             }
             ExportFormat.CSV -> File(dir, "$base.csv").also { f -> f.bufferedWriter().use { w -> samplesCsv(samples).forEach { w.appendLine(it) } } }
             ExportFormat.CANDUMP -> raw?.copyTo(File(dir, "$base.log.gz"), overwrite = true)
@@ -60,7 +62,7 @@ object SessionExporter {
         // each bundle moves to its own folder: two sessions of the same minute share a bundle name
         val tmp = File(ctx.cacheDir, "share/all_tmp").apply { deleteRecursively() }
         try {
-            // photos travel once, at the top level of the zip, not inside every bundle
+            // photos and voice notes travel once, at the top level of the zip, not inside every bundle
             val bundles = sessions.mapNotNull { s ->
                 build(ctx, s.id, ExportFormat.BUNDLE, withPhotos = false)?.let { f -> s.id to File(File(tmp, s.id.toString()).apply { mkdirs() }, f.name).also { f.renameTo(it) } }
             }
@@ -79,7 +81,8 @@ object SessionExporter {
             val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.US).format(Date())
             val name = "ev80_${profile.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}_all_$stamp.zip"
             ProfileExport.write(File(File(ctx.cacheDir, "share"), name), json, ProfileExport.sessionsCsv(sessions),
-                ProfileExport.marksCsv(marks), bundles, cells, marks.mapNotNull { it.photoPath }.map(::File).filter { it.exists() })
+                ProfileExport.marksCsv(marks), bundles, cells, marks.mapNotNull { it.photoPath }.map(::File).filter { it.exists() },
+                marks.mapNotNull { it.audioPath }.map(::File).filter { it.exists() })
         } finally {
             tmp.deleteRecursively()
         }

@@ -42,6 +42,7 @@ class BackupReaderTest {
         override suspend fun cells(batch: List<CellSnapshotEntity>) { cells.addAll(batch) }
         override fun file(name: String) = File(root, name).also { it.parentFile.mkdirs() }
         override fun photoFile(name: String) = File(root, "photos/$name").also { it.parentFile.mkdirs() }
+        override fun audioFile(name: String) = File(root, "audio/$name").also { it.parentFile.mkdirs() }
     }
 
     private val van = ProfileEntity(id = 4, name = "ET", createdMs = 1_700_000_000_000, vin = "LSHTEST0000000001",
@@ -66,14 +67,15 @@ class BackupReaderTest {
         val raw = File(dir, "raw.log.gz").apply { writeBytes(rawBytes) }
         val marksFile = File(dir, "s.marks").apply { writeText("(1.0) MARK x\n") }
         val photo = File(dir, "m_1.jpg").apply { writeBytes(byteArrayOf(1, 2, 3, 4, 5)) }
+        val voice = File(dir, "m_2.m4a").apply { writeBytes(byteArrayOf(7, 7, 7)) }
         val b2 = BundleWriter.write(File(dir, "b2.ev80"), meta(drive), null, null, SessionExporter.samplesCsv(samples(2, sampleCount)))
         val b3 = BundleWriter.write(File(dir, "b3.ev80"), meta(charge), raw, marksFile, SessionExporter.samplesCsv(samples(3, 2)))
-        val marks = listOf(MarkEntity(1, 4, 3, 75_000, "dash, \"range\"", photoPath = photo.path), MarkEntity(2, 4, null, 80_000, "loose"))
+        val marks = listOf(MarkEntity(1, 4, 3, 75_000, "dash, \"range\"", photoPath = photo.path), MarkEntity(2, 4, null, 80_000, "loose", audioPath = voice.path))
         val cells = listOf(CellSnapshotEntity(4, 5_000, CellBlob.pack(IntArray(104) { 3300 + it }), true),
             CellSnapshotEntity(4, 15_000, CellBlob.pack(IntArray(104) { 3400 - it }), false))
         return ProfileExport.write(File(dir, "all.zip"), schemaJson ?: ProfileExport.profileJson(van, 160f, "0.5.0", 5, 2),
             ProfileExport.sessionsCsv(listOf(drive, charge)), ProfileExport.marksCsv(marks), listOf(2L to b2, 3L to b3),
-            ProfileExport.cellsCsv(cells), listOf(photo))
+            ProfileExport.cellsCsv(cells), listOf(photo), listOf(voice))
     }
 
     private fun read(zip: File, sink: FakeSink = FakeSink(File(dir, "out"))) = runBlocking { BackupReader.read(zip, sink, tmp) } to sink
@@ -95,6 +97,8 @@ class BackupReaderTest {
         assertEquals("dash, \"range\"", sink.marks[0].text)
         assertArrayEquals(byteArrayOf(1, 2, 3, 4, 5), File(sink.marks[0].photoPath!!).readBytes())
         assertNull(sink.marks[1].photoPath)
+        assertNull(sink.marks[0].audioPath)
+        assertArrayEquals(byteArrayOf(7, 7, 7), File(sink.marks[1].audioPath!!).readBytes())
         assertEquals(listOf(5_000L, 15_000L), sink.cells.map { it.tsMs })
         assertEquals(listOf(true, false), sink.cells.map { it.charging })
         assertEquals(3300 + 103, CellBlob.unpack(sink.cells[0].mv)[103]); assertEquals(3400, CellBlob.unpack(sink.cells[1].mv)[0])

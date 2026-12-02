@@ -28,4 +28,19 @@ class MigrationTest {
             }
         }
     }
+
+    /** 0.5 to 0.6: marks (with their photo) stay, the voice note column starts empty. */
+    @Test fun v4ToV5_keepsMarksAndPhotos() {
+        helper.createDatabase("migration-test-5", 4).use { db ->
+            db.execSQL("INSERT INTO profile (id, name, createdMs) VALUES (1, 'ET', 0)")
+            db.execSQL("INSERT INTO mark (id, profileId, sessionId, tsMs, text, photoPath) VALUES (3, 1, NULL, 5000, 'dash', '/p/m_1.jpg')")
+        }
+        helper.runMigrationsAndValidate("migration-test-5", 5, true).use { db ->
+            db.query("SELECT text, photoPath, audioPath FROM mark WHERE id = 3").use { c ->
+                assertTrue(c.moveToFirst())
+                assertEquals("dash", c.getString(0)); assertEquals("/p/m_1.jpg", c.getString(1))
+                assertTrue(c.isNull(2))
+            }
+        }
+    }
 }

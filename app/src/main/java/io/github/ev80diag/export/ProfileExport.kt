@@ -24,10 +24,10 @@ object ProfileExport {
             s.adapterKind, s.adapterName, s.framesTotal, s.droppedFrames).joinToString(",") { csv(it) }
     }
 
-    /** [photo] is the photo's file name (the file itself is in the zip as photos/<name>). */
+    /** [photo] and [audio] are file names (the files are in the zip as photos/<name> and audio/<name>); audio since 0.6. */
     fun marksCsv(marks: List<MarkEntity>): Sequence<String> =
-        sequenceOf("ts_ms,session_id,text,photo") + marks.asSequence().map { m ->
-            listOf(m.tsMs, m.sessionId, m.text, m.photoPath?.let { File(it).name }).joinToString(",") { csv(it) }
+        sequenceOf("ts_ms,session_id,text,photo,audio") + marks.asSequence().map { m ->
+            listOf(m.tsMs, m.sessionId, m.text, m.photoPath?.let { File(it).name }, m.audioPath?.let { File(it).name }).joinToString(",") { csv(it) }
         }
 
     /** Header first, then one row per snapshot; feed it page by page for long histories. */
@@ -37,7 +37,7 @@ object ProfileExport {
         }
 
     fun write(out: File, profileJson: String, sessionsCsv: Sequence<String>, marksCsv: Sequence<String>,
-              bundles: List<Pair<Long, File>>, cellsCsv: Sequence<String>, photos: List<File> = emptyList()): File {
+              bundles: List<Pair<Long, File>>, cellsCsv: Sequence<String>, photos: List<File> = emptyList(), audio: List<File> = emptyList()): File {
         ZipOutputStream(out.outputStream().buffered()).use { zip ->
             zip.putNextEntry(ZipEntry("profile.json")); zip.write(profileJson.toByteArray(Charsets.UTF_8)); zip.closeEntry()
             zip.putNextEntry(ZipEntry("sessions.csv"))
@@ -49,6 +49,7 @@ object ProfileExport {
             zip.setLevel(Deflater.NO_COMPRESSION)   // bundles are zips already
             for ((id, b) in bundles) { zip.putNextEntry(ZipEntry("sessions/${id}_${b.name}")); b.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }
             for (p in photos) { zip.putNextEntry(ZipEntry("photos/${p.name}")); p.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }   // jpeg: stored
+            for (a in audio) { zip.putNextEntry(ZipEntry("audio/${a.name}")); a.inputStream().use { it.copyTo(zip) }; zip.closeEntry() }     // m4a: stored
             zip.setLevel(Deflater.DEFAULT_COMPRESSION)
             zip.putNextEntry(ZipEntry("cells.csv.gz"))
             GZIPOutputStream(zip).let { gz ->
