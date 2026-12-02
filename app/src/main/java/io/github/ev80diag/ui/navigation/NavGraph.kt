@@ -151,6 +151,15 @@ fun AppNavGraph(vanName: String) {
             go(if (charging) Screen.Charging.route else Screen.Live.route)
         }
     }
+    // nothing connected and nothing trying to: open Connect. The effect runs again only when the link state changes or
+    // the app comes back to the front, so it fires once per drop and once per return, not every second.
+    var resumes by androidx.compose.runtime.remember { mutableStateOf(0) }
+    androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { resumes++ }
+    LaunchedEffect(state.link, resumes) {
+        if (!AutoConnect.idle(state.link)) return@LaunchedEffect
+        kotlinx.coroutines.delay(AutoConnect.DELAY_MS)
+        if (AutoConnect.shouldOpen(Recorder.state.value.link, AutoConnect.DELAY_MS, currentRoute)) go(Screen.Connect.route)
+    }
     val startRoute = androidx.compose.runtime.remember {
         if (Recorder.state.value.link == LinkStatus.DISCONNECTED) Screen.Connect.route else Screen.Live.route
     }
