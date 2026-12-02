@@ -72,9 +72,9 @@ fun BatteryScreen(modifier: Modifier = Modifier, vm: BatteryViewModel = viewMode
             val at = s.snapshotMs?.let { SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(it)) } ?: "–"
             Text(stringResource(R.string.battery_snapshot, at, view.minIdx + 1, "%.3f".format(view.mv[view.minIdx] / 1000.0),
                 view.maxIdx + 1, "%.3f".format(view.mv[view.maxIdx] / 1000.0)), fontSize = 12.sp)
-            val heatmap: @Composable (Int, Modifier) -> Unit = { perRow, m ->
+            val heatmap: @Composable (Modifier) -> Unit = { m ->
                 Column(m, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    CellHeatmap(view, perRow, s.extra, onTap = vm::toggleCell)
+                    CellHeatmap(view, s.extra, onTap = vm::toggleCell)
                     SpreadLine(view.spreadMv, view.mv[view.maxIdx], s.charging, vm.spreadWarnMv)
                 }
             }
@@ -93,12 +93,12 @@ fun BatteryScreen(modifier: Modifier = Modifier, vm: BatteryViewModel = viewMode
             }
             if (landscape) {
                 Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    heatmap(15, Modifier.weight(1.2f).verticalScroll(rememberScrollState()))
+                    heatmap(Modifier.weight(1.2f).verticalScroll(rememberScrollState()))
                     chart(Modifier.weight(1f))
                 }
             } else {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    heatmap(10, Modifier); chart(Modifier)
+                    heatmap(Modifier); chart(Modifier)
                 }
             }
         }

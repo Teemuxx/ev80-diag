@@ -36,19 +36,23 @@ object CellColors {
     fun of(f: Float): Color = if (f < 0) lerp(median, low, -f) else lerp(median, high, f)
 }
 
-/** The 104 cells in their two banks (1–60, 61–104), numbered; lowest and highest outlined; tap toggles a chart line. */
+/** Cells per heatmap row: 104 = 8 × 13. */
+const val HEATMAP_PER_ROW = 13
+
+/**
+ * The 104 cells in one block in cell-number order (the EU van has one bank; 0.5 split it 1–60 / 61–104), numbered;
+ * lowest and highest outlined; tap toggles a chart line. Cell-number order is not the physical layout.
+ */
 @Composable
-fun CellHeatmap(view: CellView, perRow: Int, selected: Set<Int>, onTap: (Int) -> Unit, modifier: Modifier = Modifier) {
+fun CellHeatmap(view: CellView, selected: Set<Int>, onTap: (Int) -> Unit, modifier: Modifier = Modifier, perRow: Int = HEATMAP_PER_ROW) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Bank(stringResource(R.string.battery_bank1), 0 until 60, view, perRow, selected, onTap)
-        Bank(stringResource(R.string.battery_bank2), 60 until 104, view, perRow, selected, onTap)
+        Cells(view.mv.indices, view, perRow, selected, onTap)
         Legend(view.median)
     }
 }
 
 @Composable
-private fun Bank(title: String, cells: IntRange, view: CellView, perRow: Int, selected: Set<Int>, onTap: (Int) -> Unit) {
-    Text(title, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+private fun Cells(cells: IntRange, view: CellView, perRow: Int, selected: Set<Int>, onTap: (Int) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         cells.chunked(perRow).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
