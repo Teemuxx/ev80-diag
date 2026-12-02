@@ -65,6 +65,17 @@ android {
     }
 }
 
+// APK named after the version: EV80-diag_0.6.0-dev.apk (debug), EV80-diag_0.6.0.apk (release).
+// VariantOutputImpl is AGP-internal; AGP has no public setter for the file name.
+androidComponents {
+    onVariants { variant ->
+        variant.outputs.forEach { output ->
+            (output as? com.android.build.api.variant.impl.VariantOutputImpl)?.outputFileName
+                ?.set(output.versionName.map { "EV80-diag_$it.apk" })
+        }
+    }
+}
+
 // Room schema history: stage 2 migrations are written against these files
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
