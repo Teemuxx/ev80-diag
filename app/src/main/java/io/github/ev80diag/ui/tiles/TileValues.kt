@@ -19,10 +19,21 @@ data class TileContext(
     val locale: Locale = Locale.getDefault(),
 )
 
-/** A small second line: a string resource with one argument (or none). */
-data class TileSub(val res: Int, val arg: String? = null)
+/** A small second line: a string resource with up to two arguments. */
+data class TileSub(val res: Int, val arg: String? = null, val arg2: String? = null) {
+    val args: Array<Any> get() = listOfNotNull(arg, arg2).toTypedArray()
+}
 
 data class TileText(val value: String, val sub: TileSub?)
+
+/** "60–115 · dash 120": the app range's band, and the dash range beside it when known. */
+internal fun rangeSub(l: LiveUi, locale: Locale): TileSub? {
+    val lo = l.rangeLowKm ?: return l.rangeDashKm?.let { TileSub(R.string.live_range_dash, String.format(locale, "%.0f", it)) }
+    val hi = l.rangeHighKm ?: return null
+    val band = String.format(locale, "%.0f–%.0f", lo, hi)
+    return l.rangeDashKm?.let { TileSub(R.string.live_range_band_dash, band, String.format(locale, "%.0f", it)) }
+        ?: TileSub(R.string.live_range_band, band)
+}
 
 object TileValues {
     private const val DASH = "–"
@@ -51,8 +62,8 @@ object TileValues {
             TileKind.CURRENT -> TileText(f(l.packA, 0, "A"), null)
             TileKind.POWER -> TileText(f(l.powerKw, 1, "kW"), if ((l.powerKw ?: 0.0) < -0.05) TileSub(R.string.live_regen) else null)
             TileKind.SOC_APP -> TileText(f(l.socApp, 0, "%"), l.socBms?.let { TileSub(R.string.live_soc_bms, String.format(c.locale, "%.1f", it)) })
-            TileKind.SOC_BMS -> TileText(f(l.socBms, 1, "%"), null)
-            TileKind.RANGE_APP -> TileText(f(l.rangeAppKm, 0, "km"), l.rangeDashKm?.let { TileSub(R.string.live_range_dash, String.format(c.locale, "%.0f", it)) })
+            TileKind.SOC_BMS -> TileText(f(l.socBms, 1, "%"), l.socApp?.let { TileSub(R.string.live_soc_app_sub, String.format(c.locale, "%.0f", it)) })
+            TileKind.RANGE_APP -> TileText(f(l.rangeKm, 0, "km"), rangeSub(l, c.locale))
             TileKind.RANGE_DASH -> TileText(f(l.rangeDashKm, 0, "km"), null)
             TileKind.SPEED -> TileText(f(l.speedKmh, 0, "km/h"), null)
             TileKind.ODOMETER -> TileText(f(d["odo_km"], 0, "km"), null)

@@ -112,12 +112,10 @@
     <string name="charge_charged">Charged</string>
     <string name="charge_time">Time</string>
     <string name="charge_to_full">To full</string>
-    <string name="charge_to_full_value">≈ %1$s min</string>
+    <string name="charge_to_full_value">≈ %1$s h</string>
     <string name="charge_estimate">estimate</string>
     <string name="charge_tapering">tapering</string>
-    <string name="charge_soc_app">SOC (app)</string>
     <string name="charge_soc_bms_label">SOC (BMS)</string>
-    <string name="charge_soc_bms">BMS %1$s %%</string>
     <string name="charge_none">No charge yet. Plug in the van; the recording starts by itself.</string>
     <string name="charge_past">Last charge, started %1$s. Values are from its end, not live.</string>
     <string name="charge_waiting">Waiting for the charger to start…</string>
@@ -213,6 +211,9 @@
     <string name="live_soc_bms">BMS %1$s %%</string>
     <string name="live_range_app">Range (app)</string>
     <string name="live_range_dash">dash %1$s km</string>
+    <string name="live_range_band">%1$s km</string>
+    <string name="live_range_band_dash">%1$s · dash %2$s</string>
+    <string name="live_soc_app_sub">app %1$s %%</string>
     <string name="live_speed">Speed</string>
     <string name="live_consumption">Consumption</string>
     <string name="live_consumption_sub">kWh/100 km now</string>

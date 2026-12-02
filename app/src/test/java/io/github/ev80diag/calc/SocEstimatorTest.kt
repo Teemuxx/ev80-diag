@@ -62,7 +62,7 @@ class SocEstimatorTest {
         e.onCurrent(t0 + 6 * 3_600_000L, 20f) // app restarted 6 h later
         val s = e.snapshot()
         assertEquals(SocConfidence.STALE, s.confidence)
-        assertEquals((168f - 40f) / 168f * 100f, s.socPercent!!, 0.01f) // default capacity 168 Ah
+        assertEquals((160f - 40f) / 160f * 100f, s.socPercent!!, 0.01f) // default capacity 160 Ah
         assertTrue(s.remainingAh!! > 0)
     }
 
@@ -87,52 +87,34 @@ class SocEstimatorTest {
     }
 
     @Test
-    fun lowVoltageAnchor_pinsSocAndIsRateLimited() {
+    fun noLowVoltageAnchor_anyMore() {
+        // 0.5 pinned 10.7 % here (min cell 3000 mV at 100 A); under load that read 7 to 13 points below the BMS
         val e = calibrated(60f)
-        // 100 A load: min cell 3000 mV -> corrected 3060 mV -> (3060-2900)/300*20 = 10.67 %
-        assertEquals(true, e.onCellExtremes(t0 + 100_000, 3300, 3000, 100f))
-        assertEquals(10.67f, e.snapshot().socPercent!!, 0.05f)
-        assertEquals(AnchorKind.LOW_VOLTAGE, e.snapshot().anchorKind)
-        assertEquals(false, e.onCellExtremes(t0 + 110_000, 3300, 2990, 100f)) // < 60 s later
-        assertEquals(true, e.onCellExtremes(t0 + 170_000, 3300, 2990, 100f))
+        assertEquals(false, e.onCellExtremes(t0 + 100_000, 3300, 3000, 100f, 30f))
+        assertEquals(60f, e.snapshot().socPercent!!, 0.01f)
+        assertEquals(AnchorKind.MANUAL, e.snapshot().anchorKind)
     }
 
     @Test
-    fun lowVoltageAnchor_notTriggeredAtRestMidSoc() {
-        val e = calibrated(60f)
-        assertEquals(false, e.onCellExtremes(t0 + 100_000, 3300, 3270, 0f))
+    fun bmsSoc100_anchorsFull_evenUnderChargeCurrent_afterHold() {
+        val e = calibrated(40f)
+        assertEquals(false, e.onCellExtremes(t0 + 1_000, 3500, 3400, -78f, 99.5f))
+        assertEquals(false, e.onCellExtremes(t0 + 2_000, 3520, 3400, -78f, 100f))
+        assertEquals(false, e.onCellExtremes(t0 + 5_000, 3520, 3400, -60f, 100.5f))
+        assertEquals(true, e.onCellExtremes(t0 + 7_000, 3530, 3400, -40f, 100.5f))
+        assertEquals(100f, e.snapshot().socPercent!!, 0.001f)
+        assertEquals(AnchorKind.FULL, e.snapshot().anchorKind)
+        assertEquals(false, e.onCellExtremes(t0 + 9_000, 3530, 3400, -20f, 100.5f))   // latched
     }
 
     @Test
-    fun capacityLearning_fromContinuousFullToLowDischarge() {
-        val e = SocEstimator(SocState(capacityAh = 160f))
-        e.setManual(t0, 50f)
-        // pin FULL
-        e.onCellExtremes(t0 + 1_000, 3560, 3450, 0f)
-        e.onCellExtremes(t0 + 7_000, 3560, 3450, 0f)
-        assertEquals(AnchorKind.FULL, e.state.anchorKind)
-        // discharge 140 Ah continuously: 100 A for 1.4 h, 1 s samples
-        var ts = t0 + 8_000
-        val samples = (1.4 * 3600).toInt()
-        for (i in 0 until samples) { e.onCurrent(ts, 100f); ts += 1_000 }
-        assertTrue(e.state.sinceFullContinuous)
-        // min cell 3000 mV at 100 A -> 10.67 % => implied capacity = 140/(1-0.1067) = 156.7 Ah
-        e.onCellExtremes(ts, 3300, 3000, 100f)
-        val expected = 0.7f * 160f + 0.3f * (140f / (1f - 0.1067f))
-        assertEquals(expected, e.state.capacityAh, 1.0f)
-    }
-
-    @Test
-    fun capacityLearning_skippedAfterGap() {
-        val e = SocEstimator(SocState(capacityAh = 160f))
-        e.setManual(t0, 50f)
-        e.onCellExtremes(t0 + 1_000, 3560, 3450, 0f)
-        e.onCellExtremes(t0 + 7_000, 3560, 3450, 0f)
-        e.onCurrent(t0 + 8_000, 100f)
-        e.onCurrent(t0 + 8_000 + 3_600_000L, 100f) // gap
-        e.onCurrent(t0 + 8_000 + 3_601_000L, 100f)
-        e.onCellExtremes(t0 + 8_000 + 3_700_000L, 3300, 3000, 100f)
-        assertEquals(160f, e.state.capacityAh, 0.001f)
+    fun restoredState_isNotFed_untilACurrentSampleArrives() {
+        val saved = SocState(calibrated = true, consumedAh = 159.99f, capacityAh = 160f, lastUpdateTs = t0)
+        val e = SocEstimator(saved)
+        e.restore(saved)
+        assertEquals(false, e.snapshot().fed)          // the stored 0.006 % is not a live value (Lytee 2026-11-09)
+        e.onCurrent(t0 + 1_000, 0f)
+        assertEquals(true, e.snapshot().fed)
     }
 
     @Test

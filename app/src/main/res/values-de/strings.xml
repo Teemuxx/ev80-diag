@@ -112,12 +112,10 @@
     <string name="charge_charged">Geladen</string>
     <string name="charge_time">Zeit</string>
     <string name="charge_to_full">Bis voll</string>
-    <string name="charge_to_full_value">≈ %1$s min</string>
+    <string name="charge_to_full_value">≈ %1$s h</string>
     <string name="charge_estimate">Schätzung</string>
     <string name="charge_tapering">nimmt ab</string>
-    <string name="charge_soc_app">SOC (App)</string>
     <string name="charge_soc_bms_label">SOC (BMS)</string>
-    <string name="charge_soc_bms">BMS %1$s %%</string>
     <string name="charge_none">Noch keine Ladung. Fahrzeug einstecken, die Aufzeichnung startet von selbst.</string>
     <string name="charge_past">Letzte Ladung, Beginn %1$s. Werte vom Ende der Ladung, nicht aktuell.</string>
     <string name="charge_waiting">Warte auf den Start der Ladesäule…</string>
@@ -213,6 +211,9 @@
     <string name="live_soc_bms">BMS %1$s %%</string>
     <string name="live_range_app">Reichweite (App)</string>
     <string name="live_range_dash">Tacho %1$s km</string>
+    <string name="live_range_band">%1$s km</string>
+    <string name="live_range_band_dash">%1$s · Tacho %2$s</string>
+    <string name="live_soc_app_sub">App %1$s %%</string>
     <string name="live_speed">Tempo</string>
     <string name="live_consumption">Verbrauch</string>
     <string name="live_consumption_sub">kWh/100 km jetzt</string>

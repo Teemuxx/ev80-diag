@@ -18,7 +18,9 @@ data class LiveUi(
     val barMinFraction: Float?, val barMaxFraction: Float?,
     /** Positive while driving (discharge), negative for regen or charging. */
     val powerKw: Double?, val packV: Double?, val packA: Double?,
-    val socApp: Double?, val socBms: Double?, val rangeAppKm: Double?, val rangeDashKm: Double?,
+    val socApp: Double?, val socBms: Double?,
+    /** The app's range from the BMS SOC, with the band that covered 84 % of the backtest ([RangeEstimator]). */
+    val rangeKm: Double?, val rangeLowKm: Double?, val rangeHighKm: Double?, val rangeDashKm: Double?,
     val speedKmh: Double?, val kwhPer100Now: Double?, val v12: Double?, val tempBatt: Double?,
     /** The van is asleep or not connected: the values are the last ones seen, from [valuesFromMs]. */
     val stale: Boolean, val valuesFromMs: Long?,
@@ -29,8 +31,8 @@ object LiveUiBuilder {
     const val BAR_FULL_MV = 3650
     private val CHARGING = setOf(PowerState.CHARGING_AC, PowerState.CHARGING_DC, PowerState.CHARGE_COMPLETE)
 
-    /** [allTimeKwhPer100] is the stored drive average, used for the range until 5 km of this drive are known. */
-    fun build(state: RecorderState, capacityAh: Double, allTimeKwhPer100: Double?, t: LiveThresholds): LiveUi {
+    /** [priorKwhPer100]: the van's long-run consumption ([RangeEstimator.prior]); the open drive's last 40 km move it a little. */
+    fun build(state: RecorderState, priorKwhPer100: Double, t: LiveThresholds): LiveUi {
         val d = state.decoded
         val minMv = d["cell_min_mv"]?.toInt()
         val maxMv = d["cell_max_mv"]?.toInt()
@@ -39,6 +41,8 @@ object LiveUiBuilder {
         val packV = d["pack_v"]
         val packA = d["pack_a"]
         val socApp = state.socAppPercent?.toDouble()
+        val cons = RangeEstimator.consumption(priorKwhPer100, state.drive?.kwhPer100Recent, state.drive?.recentKm ?: 0.0)
+        val range = RangeEstimator.rangeKm(d["soc_bms"], cons)
         val stale = state.link != LinkStatus.CONNECTED || state.van.power == PowerState.OFF
         return LiveUi(
             minCellMv = minMv, minCellNo = d["cell_min_no"]?.toInt(), maxCellMv = maxMv, maxCellNo = d["cell_max_no"]?.toInt(),
@@ -49,7 +53,7 @@ object LiveUiBuilder {
             barMinFraction = minMv?.let(::barFraction), barMaxFraction = maxMv?.let(::barFraction),
             powerKw = if (packV != null && packA != null) packV * packA / 1000.0 else null, packV = packV, packA = packA,
             socApp = socApp, socBms = d["soc_bms"],
-            rangeAppKm = RangeEstimator.rangeKm(socApp, capacityAh, packV, state.drive?.kwhPer100Recent ?: allTimeKwhPer100),
+            rangeKm = range, rangeLowKm = range?.let { it * RangeEstimator.BAND_LOW }, rangeHighKm = range?.let { it * RangeEstimator.BAND_HIGH },
             rangeDashKm = d["range_dash_km"],
             speedKmh = d["speed_kmh"], kwhPer100Now = state.drive?.kwhPer100Now, v12 = d["v12"],
             tempBatt = d["temp_avg"],

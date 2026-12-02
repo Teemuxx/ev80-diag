@@ -70,8 +70,7 @@ class TilesViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     val context: StateFlow<TileContext?> = combine(Recorder.state, allTime, sinceCharge, periods, SocTracker.snapshot) { st, all, since, per, soc ->
-        val allKwh = if (all.km >= 5.0) all.kwh / all.km * 100.0 else null
-        val live = LiveUiBuilder.build(st, soc.capacityAh.toDouble(), allKwh, LiveThresholds(settings.spreadWarnMv, settings.lowCellMv))
+        val live = LiveUiBuilder.build(st, io.github.ev80diag.calc.RangeEstimator.prior(all.km, all.kwh), LiveThresholds(settings.spreadWarnMv, settings.lowCellMv))
         TileContext(live, st, since, all, per)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

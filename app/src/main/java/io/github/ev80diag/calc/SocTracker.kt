@@ -66,8 +66,8 @@ object SocTracker {
     }
 
     @Synchronized
-    fun onCellExtremes(ts: Long, maxCellMv: Int, minCellMv: Int, currentA: Float) {
-        val anchored = estimator.onCellExtremes(ts, maxCellMv, minCellMv, currentA)
+    fun onCellExtremes(ts: Long, maxCellMv: Int, minCellMv: Int, currentA: Float, socBms: Float? = null) {
+        val anchored = estimator.onCellExtremes(ts, maxCellMv, minCellMv, currentA, socBms)
         publish() // also reflects a stale transition
         if (anchored) save(ts)
     }

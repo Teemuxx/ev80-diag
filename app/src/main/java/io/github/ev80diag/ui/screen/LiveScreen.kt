@@ -143,7 +143,7 @@ private fun LiveTiles(s: LiveUi, perRow: Int) {
     val tiles = listOf(
         Triple(stringResource(R.string.live_soc_app), s.socApp?.let { "%.0f %%".format(it) } ?: "–",
             s.socBms?.let { stringResource(R.string.live_soc_bms, "%.1f".format(it)) }),
-        Triple(stringResource(R.string.live_range_app), s.rangeAppKm?.let { "%.0f km".format(it) } ?: "–",
+        Triple(stringResource(R.string.live_range_app), s.rangeKm?.let { "%.0f km".format(it) } ?: "–",
             s.rangeDashKm?.let { stringResource(R.string.live_range_dash, "%.0f".format(it)) }),
         Triple(stringResource(R.string.live_speed), s.speedKmh?.let { "%.0f km/h".format(it) } ?: "–", null),
         Triple(stringResource(R.string.live_consumption), s.kwhPer100Now?.let { "%.1f".format(it) } ?: "–",

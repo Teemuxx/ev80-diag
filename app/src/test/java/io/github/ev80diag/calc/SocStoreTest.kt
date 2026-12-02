@@ -28,7 +28,7 @@ class SocStoreTest {
 
     @Test fun unknownVan_defaults() {
         val s = SocStore(MapKeyValue()).load(7)
-        assertEquals(168f, s.capacityAh); assertFalse(s.calibrated)
+        assertEquals(160f, s.capacityAh); assertFalse(s.calibrated)
     }
 
     @Test fun delete_removesOnlyThatVan() {

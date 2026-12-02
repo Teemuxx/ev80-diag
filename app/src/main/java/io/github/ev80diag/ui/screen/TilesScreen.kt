@@ -65,7 +65,7 @@ fun TilesScreen(modifier: Modifier = Modifier, vm: TilesViewModel = viewModel())
                 row.forEach { (slot, spec) ->
                     val t = TileValues.of(spec, slot, c)
                     ValueTile(stringResource(spec.labelRes()), t.value,
-                        t.sub?.let { s -> if (s.arg != null) stringResource(s.res, s.arg) else stringResource(s.res) },
+                        t.sub?.let { s -> stringResource(s.res, *s.args) },
                         Modifier.weight(1f).fillMaxHeight(), dimmed = c.live.stale, valueSize = 30.sp,
                         onLongClick = { picking = slot })
                 }

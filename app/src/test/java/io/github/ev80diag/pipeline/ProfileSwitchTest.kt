@@ -30,7 +30,7 @@ class ProfileSwitchTest {
         var beforeConfirmed = 0
         private fun note() { calls++; if (!pipeline.state.value.profileConfirmed) beforeConfirmed++ }
         override fun onCurrent(tsMs: Long, currentA: Float) = note()
-        override fun onCellExtremes(tsMs: Long, maxMv: Int, minMv: Int, currentA: Float) = note()
+        override fun onCellExtremes(tsMs: Long, maxMv: Int, minMv: Int, currentA: Float, socBms: Float?) = note()
         override fun socPercent(): Float? = null
         val profiles = ArrayList<Pair<Long, Boolean>>()
         override fun onProfile(profileId: Long, revertCurrent: Boolean) { profiles.add(profileId to revertCurrent) }

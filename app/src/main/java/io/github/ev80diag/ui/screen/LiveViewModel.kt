@@ -3,7 +3,7 @@ package io.github.ev80diag.ui.screen
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import io.github.ev80diag.calc.SocTracker
+import io.github.ev80diag.calc.RangeEstimator
 import io.github.ev80diag.profile.ActiveProfile
 import io.github.ev80diag.data.store.Ev80Database
 import io.github.ev80diag.service.Recorder
@@ -26,13 +26,13 @@ class LiveViewModel(app: Application) : AndroidViewModel(app) {
     val profileId: StateFlow<Long?> = ActiveProfile.flow(app).map { it?.id }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    /** Average over all stored drives, once there are at least 5 km of them (the range's fallback). */
-    private val allTimeKwhPer100: Flow<Double?> = profileId.flatMapLatest { id ->
-        if (id == null) flowOf(null)
-        else db.sessions().driveTotals(id, 0, Long.MAX_VALUE).map { t -> if (t.km >= 5.0) t.kwh / t.km * 100.0 else null }
+    /** The van's long-run consumption from all stored drives (the range's base). */
+    private val prior: Flow<Double> = profileId.flatMapLatest { id ->
+        if (id == null) flowOf(RangeEstimator.DEFAULT_PRIOR_KWH_PER_100)
+        else db.sessions().driveTotals(id, 0, Long.MAX_VALUE).map { t -> RangeEstimator.prior(t.km, t.kwh) }
     }
 
-    val ui: StateFlow<LiveUi?> = combine(Recorder.state, allTimeKwhPer100, SocTracker.snapshot) { st, allTime, soc ->
-        LiveUiBuilder.build(st, soc.capacityAh.toDouble(), allTime, LiveThresholds(settings.spreadWarnMv, settings.lowCellMv))
+    val ui: StateFlow<LiveUi?> = combine(Recorder.state, prior) { st, prior ->
+        LiveUiBuilder.build(st, prior, LiveThresholds(settings.spreadWarnMv, settings.lowCellMv))
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 }

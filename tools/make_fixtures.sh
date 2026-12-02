@@ -15,6 +15,9 @@ cut_window CAN-logs/can0_ET_ABBTerra54_2026-10-29_1228.log \
   "$(date -d '2026-10-29 12:29:00' +%s)" "$(date -d '2026-10-29 12:34:00' +%s)" "$OUT/et_terra54_start.log.gz"
 cut_window CAN-logs/can0_ET_ABBTerra54_2026-10-29_1228.log \
   "$(date -d '2026-10-29 12:48:30' +%s)" "$(date -d '2026-10-29 12:52:40' +%s)" "$OUT/et_terra54_end.log.gz"
+# the same charge 4.5 to 8 minutes in: past the 3-minute settle time of the time-to-full model
+cut_window CAN-logs/can0_ET_ABBTerra54_2026-10-29_1228.log \
+  "$(date -d '2026-10-29 12:31:00' +%s)" "$(date -d '2026-10-29 12:36:30' +%s)" "$OUT/et_terra54_settled.log.gz"
 cut_window CAN-logs/can0_Terra60_interrupt_2026-10-23_1124.log \
   "$(date -d '2026-10-23 11:47:00' +%s)" "$(date -d '2026-10-23 11:50:30' +%s)" "$OUT/terra60l_trip.log.gz"
 # AC charge with two pauses: the drive side is awake and READY-like (gear P) around the 0x15 phases

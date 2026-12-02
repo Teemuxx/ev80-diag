@@ -48,6 +48,7 @@ import io.github.ev80diag.ui.charts.ChartZone
 import io.github.ev80diag.ui.charts.TimeSeriesChart
 import io.github.ev80diag.ui.components.StatusChip
 import io.github.ev80diag.ui.components.TemperaturePanel
+import io.github.ev80diag.ui.format.hoursMinutes
 import io.github.ev80diag.ui.theme.Blue
 import io.github.ev80diag.ui.theme.StatusCritical
 import io.github.ev80diag.ui.theme.StatusGood
@@ -102,18 +103,17 @@ private fun Stats(s: ChargingScreenState, vm: ChargingViewModel, onShare: (Long)
                 if (sub.isNotEmpty()) Text(sub, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             Column(horizontalAlignment = Alignment.End) {
-                // the app's own SOC when it is current, else the BMS value, labelled as such
-                val app = ui.socAppPercent
-                Label(if (app != null) R.string.charge_soc_app else R.string.charge_soc_bms_label)
-                Text((app ?: ui.socBmsPercent)?.let { "%.0f %%".format(it) } ?: "–", fontSize = 24.sp, style = MaterialTheme.typography.titleLarge)
-                if (app != null) ui.socBmsPercent?.let { Text(stringResource(R.string.charge_soc_bms, "%.1f".format(it)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                // the BMS SOC is the main value (owner, 2026-11-18); the app's own estimate below it when current
+                Label(R.string.charge_soc_bms_label)
+                Text(ui.socBmsPercent?.let { "%.1f %%".format(it) } ?: "–", fontSize = 24.sp, style = MaterialTheme.typography.titleLarge)
+                ui.socAppPercent?.let { Text(stringResource(R.string.live_soc_app_sub, "%.0f".format(it)), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Tile(R.string.charge_charged, ui.chargedKwh?.let { "%.1f kWh".format(it) } ?: "–", Modifier.weight(1f))
-            Tile(R.string.charge_time, formatDuration(ui.elapsedMs), Modifier.weight(1f))
+            Tile(R.string.charge_time, hoursMinutes(ui.elapsedMs), Modifier.weight(1f))
             if (!ui.finished) Tile(R.string.charge_to_full,
-                ui.timeToFullMin?.let { stringResource(R.string.charge_to_full_value, "%.0f".format(it)) } ?: "–", Modifier.weight(1f), R.string.charge_estimate)
+                ui.timeToFullMin?.let { stringResource(R.string.charge_to_full_value, hoursMinutes((it * 60_000).toLong())) } ?: "–", Modifier.weight(1f), R.string.charge_estimate)
             // an ended charge shows how it ended: "Finished" would hide a stop by the battery
             else Tile(R.string.charge_result, stringResource(outcomeLabel(s.session.outcome) ?: R.string.charge_finished)
                 .replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
@@ -190,5 +190,4 @@ private fun Tile(labelRes: Int, value: String, modifier: Modifier = Modifier, su
     }
 }
 
-private fun formatDuration(ms: Long): String { val m = ms / 60_000; return "%d:%02d".format(m / 60, m % 60) }
 private fun formatKOhm(k: Double) = if (k >= 1000) "%.2f MΩ".format(k / 1000) else "%.0f kΩ".format(k)

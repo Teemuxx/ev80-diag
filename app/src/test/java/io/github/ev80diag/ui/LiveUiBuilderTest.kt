@@ -27,10 +27,10 @@ class LiveUiBuilderTest {
             "pack_v" to 350.0, "pack_a" to 20.0, "soc_bms" to 78.5, "range_dash_km" to 143.0, "drive_temp_302" to 36.0,
             "temp_avg" to 14.0, "speed_kmh" to 42.0, "v12" to 13.9),
         socAppPercent = 78.5f,
-        drive = DriveSnapshot(5.6, 1.62, 27.0, 28.9),
+        drive = DriveSnapshot(5.6, 1.62, 27.0, 28.9, recentKm = 5.6),
     )
 
-    private fun build(s: RecorderState = driveEnd, allTime: Double? = null) = LiveUiBuilder.build(s, 168.0, allTime, t)
+    private fun build(s: RecorderState = driveEnd, prior: Double = 24.5) = LiveUiBuilder.build(s, prior, t)
 
     @Test fun driveEnd_values() {
         val ui = build()
@@ -40,19 +40,22 @@ class LiveUiBuilderTest {
         assertEquals(Level.OK, ui.spreadLevel)
         assertEquals(Level.OK, ui.lowCellLevel)
         assertEquals(7.0, ui.powerKw!!, 0.001)
-        assertEquals(159.7, ui.rangeAppKm!!, 0.5)
+        // consumption 24.5 + 0.25 × 5.6/40 × (28.9 − 24.5) = 24.65; (78.5 − 10.7) × 0.47 / 24.65 × 100 = 129.3 km
+        assertEquals(129.3, ui.rangeKm!!, 0.2)
+        assertEquals(129.3 * 0.6, ui.rangeLowKm!!, 0.2)
+        assertEquals(129.3 * 1.15, ui.rangeHighKm!!, 0.2)
         assertEquals(143.0, ui.rangeDashKm!!, 0.001)
         assertEquals(27.0, ui.kwhPer100Now!!, 0.001)
         assertFalse(ui.stale)
     }
 
-    @Test fun range_fallsBackToAllTime() {
-        val ui = build(driveEnd.copy(drive = DriveSnapshot(1.0, 0.3, 30.0, null)), allTime = 30.0)
-        assertEquals(78.5 / 100 * 168 * 350 / 1000 / 30.0 * 100, ui.rangeAppKm!!, 0.5)
+    @Test fun range_withoutADrive_usesThePrior() {
+        val ui = build(driveEnd.copy(drive = null), prior = 30.0)
+        assertEquals((78.5 - 10.7) * 0.47 / 30.0 * 100, ui.rangeKm!!, 0.1)
     }
 
-    @Test fun range_nullWithoutConsumption() {
-        assertNull(build(driveEnd.copy(drive = null)).rangeAppKm)
+    @Test fun range_nullWithoutBmsSoc() {
+        assertNull(build(driveEnd.copy(decoded = driveEnd.decoded - "soc_bms")).rangeKm)
     }
 
     @Test fun bar_fractions() {

@@ -3,6 +3,7 @@ package io.github.ev80diag.calc
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DriveMetricsTest {
@@ -34,10 +35,37 @@ class DriveMetricsTest {
         assertEquals(48.6, d.kwhPer100Now!!, 0.5)
     }
 
-    @Test fun recent_nullBelow5km() {
-        val d = drive(400).snapshot()   // 4 km
-        assertNull(d.kwhPer100Recent)
-        assertNotNull(d.kwhPer100Now)
+    @Test fun recent_nullBelow2km_thenOverUpTo40km() {
+        val short = drive(150).snapshot()   // 1.5 km
+        assertNull(short.kwhPer100Recent)
+        assertNotNull(short.kwhPer100Now)
+        val d = drive(400).snapshot()       // 4 km
+        assertEquals(48.6, d.kwhPer100Recent!!, 0.5)
+        assertEquals(4.0, d.recentKm, 0.02)
+        assertEquals(40.0, drive(5000).snapshot().recentKm, 0.02)   // 50 km driven, window 40
+    }
+
+    @Test fun lastMinutes_overTheWindow_orFromTheStart() {
+        // 10 min at 36 km/h and 17.5 kW, then 10 min at 36 km/h and 35 kW
+        val m = DriveMetrics()
+        for (s in 0..1200) {
+            val t = 1_000_000L + s * 1_000L
+            m.onPack(t, 350.0, if (s <= 600) 50.0 else 100.0)
+            m.onOdometer(t + 500, 57_509.9 + s * 0.01)
+        }
+        val d = m.snapshot()
+        val last5 = d.lastMinutes(5)
+        assertEquals(97.2, last5.kwhPer100!!, 1.0)
+        assertEquals(3.0, last5.km, 0.65)
+        val last60 = d.lastMinutes(60)             // drive is 20 min old: from its start
+        assertEquals(12.0, last60.km, 0.01)
+        assertEquals(72.9, last60.kwhPer100!!, 1.0)
+        assertTrue(d.minutePoints.size in 20..22)
+    }
+
+    @Test fun lastMinutes_noneWithoutDistance() {
+        assertNull(drive(20).snapshot().lastMinutes(15).kwhPer100)    // 0.2 km
+        assertNull(DriveMetrics().snapshot().lastMinutes(15).kwhPer100)
     }
 
     @Test fun nothing_belowFirst200m() {

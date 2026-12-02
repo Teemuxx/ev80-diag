@@ -534,11 +534,11 @@ class Pipeline(
             val a = decoded["pack_a"] ?: return
             if (socOn) soc.onCurrent(f.timestamp, a.toFloat())
             val v = latest["pack_v"] ?: return
-            metrics?.onSample(f.timestamp, v, a, latest["energy_kwh"], latest["soc_bms"])
+            metrics?.onSample(f.timestamp, v, a, latest["soc_bms"])
         } else if (f.id == 0x530) {
             val mx = decoded["cell_max_mv"] ?: return
             val mn = decoded["cell_min_mv"] ?: return
-            if (socOn) soc.onCellExtremes(f.timestamp, mx.toInt(), mn.toInt(), (latest["pack_a"] ?: 0.0).toFloat())
+            if (socOn) soc.onCellExtremes(f.timestamp, mx.toInt(), mn.toInt(), (latest["pack_a"] ?: 0.0).toFloat(), latest["soc_bms"]?.toFloat())
         }
     }
 

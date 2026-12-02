@@ -13,7 +13,7 @@ class TileValuesTest {
     private val none = DriveTotals(0.0, 0.0)
     private fun ctx(state: RecorderState = RecorderState(), sinceCharge: DriveTotals = none, allTime: DriveTotals = none,
                     periods: Map<Int, DriveTotals> = emptyMap()) =
-        TileContext(LiveUiBuilder.build(state, 168.0, null, LiveThresholds()), state, sinceCharge, allTime, periods, java.util.Locale.US)
+        TileContext(LiveUiBuilder.build(state, 25.0, LiveThresholds()), state, sinceCharge, allTime, periods, java.util.Locale.US)
 
     @Test fun consSinceCharge_includesOpenDrive() {
         val st = RecorderState(drive = DriveSnapshot(2.0, 0.6, null, null))

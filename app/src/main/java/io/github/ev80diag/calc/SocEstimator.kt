@@ -15,7 +15,7 @@ enum class SocConfidence {
 /** Everything that must survive an app restart. */
 data class SocState(
     val calibrated: Boolean = false,
-    val capacityAh: Float = 168f,
+    val capacityAh: Float = DEFAULT_CAPACITY_AH,
     /** Ah discharged since 100 % (0 = full). Clamped to 0..capacityAh. */
     val consumedAh: Float = 0f,
     /** Signed net Ah discharged since the last anchor, NOT clamped (used for capacity learning). */
@@ -35,8 +35,13 @@ data class SocSnapshot(
     val capacityAh: Float,
     val confidence: SocConfidence,
     val anchorKind: AnchorKind,
-    val lastAnchorTs: Long
+    val lastAnchorTs: Long,
+    /** A current sample arrived since the state was loaded: before that the value is the stored one, not a live one. */
+    val fed: Boolean = true,
 )
+
+/** Default capacity on the BMS SOC scale (2026-11-18: 1.60 Ah per BMS point on ET, 1.62 on Lytee). */
+const val DEFAULT_CAPACITY_AH = 160f
 
 /**
  * Own state-of-charge estimate: coulomb counting from pack current (0x550), re-pinned
@@ -46,7 +51,10 @@ data class SocSnapshot(
  *  - FULL: highest cell >= [FULL_CELL_MV] with |I| <= [FULL_MAX_CURRENT_A] for [FULL_HOLD_MS]
  *    (the BMS stops charging on the max cell, so this is "full" in usable terms even when the
  *    pack is unbalanced and other cells are far lower).
- *  - LOW_VOLTAGE: sag-corrected lowest cell <= [LOW_CELL_MV] (mapped with [lowVoltageSoc]).
+ *  - FULL also when the BMS reports [FULL_BMS_SOC] % or more for [FULL_HOLD_MS].
+ *
+ * There is no low-voltage anchor any more (2026-12, 0.6): under load it fired at BMS SOC 22 to 33 % and then read
+ * 7 to 13 points below the BMS (field check 2026-11-18). The BMS SOC is the main value; this estimate is secondary.
  *
  * Pure logic, no Android dependencies. Not thread-safe; [SocTracker] serialises access.
  *
@@ -59,7 +67,7 @@ class SocEstimator(initial: SocState = SocState()) {
 
     private var fullSinceTs = 0L
     private var fullLatched = false
-    private var lastLowAnchorTs = 0L
+    private var fed = false
 
     /** Replace the state with one loaded from storage. The next sample re-baselines (no integration). */
     fun restore(loaded: SocState) {
@@ -67,12 +75,14 @@ class SocEstimator(initial: SocState = SocState()) {
         lastTs = 0L
         fullSinceTs = 0L
         fullLatched = false
+        fed = false
     }
 
     // ── Inputs ──────────────────────────────────────────────────────────────
 
     /** Feed a pack-current sample (call at 0x550 rate). */
     fun onCurrent(ts: Long, currentA: Float) {
+        fed = true
         val s = state
         if (!s.calibrated) {
             lastCurrent = currentA; lastTs = ts
@@ -104,33 +114,26 @@ class SocEstimator(initial: SocState = SocState()) {
     }
 
     /**
-     * Feed a cell-extremes sample (mV) together with the current pack current.
+     * Feed a cell-extremes sample (mV) together with the current pack current and the BMS SOC (null if unknown).
      * @return true if an anchor was applied (caller should persist immediately).
      */
-    fun onCellExtremes(ts: Long, maxCellMv: Int, minCellMv: Int, currentA: Float): Boolean {
+    fun onCellExtremes(ts: Long, maxCellMv: Int, minCellMv: Int, currentA: Float, socBms: Float? = null): Boolean {
         // No current samples for a while (e.g. cell-voltage-only monitor mode): integration is blind.
         if (state.calibrated && state.continuous && ts - state.lastUpdateTs > MAX_GAP_MS) {
             state = state.copy(continuous = false, sinceFullContinuous = false)
         }
-        // FULL anchor
-        if (maxCellMv >= FULL_CELL_MV && kotlin.math.abs(currentA) <= FULL_MAX_CURRENT_A) {
+        val cellsFull = maxCellMv >= FULL_CELL_MV && kotlin.math.abs(currentA) <= FULL_MAX_CURRENT_A
+        val bmsFull = socBms != null && socBms >= FULL_BMS_SOC
+        if (cellsFull || bmsFull) {
             if (fullSinceTs == 0L) fullSinceTs = ts
             if (!fullLatched && ts - fullSinceTs >= FULL_HOLD_MS) {
-                fullLatched = true // re-arm only after the cell has dropped below the threshold
+                fullLatched = true // re-arm only after the condition has gone
                 anchorFull(ts)
                 return true
             }
         } else {
             fullSinceTs = 0L
             fullLatched = false
-        }
-
-        // LOW anchor (sag-corrected lowest cell)
-        val correctedMv = minCellMv + currentA * SAG_MV_PER_A
-        if (correctedMv <= LOW_CELL_MV && ts - lastLowAnchorTs >= LOW_ANCHOR_INTERVAL_MS) {
-            lastLowAnchorTs = ts
-            anchorLow(ts, lowVoltageSoc(correctedMv))
-            return true
         }
         return false
     }
@@ -164,7 +167,7 @@ class SocEstimator(initial: SocState = SocState()) {
     fun snapshot(): SocSnapshot {
         val s = state
         if (!s.calibrated) {
-            return SocSnapshot(null, null, s.capacityAh, SocConfidence.UNCALIBRATED, AnchorKind.NONE, 0L)
+            return SocSnapshot(null, null, s.capacityAh, SocConfidence.UNCALIBRATED, AnchorKind.NONE, 0L, fed)
         }
         val remaining = (s.capacityAh - s.consumedAh).coerceIn(0f, s.capacityAh)
         return SocSnapshot(
@@ -173,7 +176,8 @@ class SocEstimator(initial: SocState = SocState()) {
             capacityAh = s.capacityAh,
             confidence = if (s.continuous) SocConfidence.OK else SocConfidence.STALE,
             anchorKind = s.anchorKind,
-            lastAnchorTs = s.lastAnchorTs
+            lastAnchorTs = s.lastAnchorTs,
+            fed = fed,
         )
     }
 
@@ -194,38 +198,11 @@ class SocEstimator(initial: SocState = SocState()) {
         )
     }
 
-    private fun anchorLow(ts: Long, soc: Float) {
-        val s = state
-        var capacity = s.capacityAh
-        // Learn capacity from a gap-free FULL -> LOW discharge (voltage map is approximate,
-        // so only nudge, and only for a big enough swing).
-        if (s.anchorKind == AnchorKind.FULL && s.sinceFullContinuous && s.ahSinceAnchor >= LEARN_MIN_AH && soc < 50f) {
-            val implied = s.ahSinceAnchor / (1f - soc / 100f)
-            capacity = (0.7f * capacity + 0.3f * implied).coerceIn(CAPACITY_MIN_AH, CAPACITY_MAX_AH)
-        }
-        state = s.copy(
-            calibrated = true, capacityAh = capacity,
-            consumedAh = capacity * (1f - soc / 100f), ahSinceAnchor = 0f,
-            lastUpdateTs = ts, lastAnchorTs = ts, anchorKind = AnchorKind.LOW_VOLTAGE,
-            continuous = true, sinceFullContinuous = false
-        )
-    }
-
     companion object {
         const val MAX_GAP_MS = 36_000L
         const val FULL_CELL_MV = 3550
         const val FULL_MAX_CURRENT_A = 10f
         const val FULL_HOLD_MS = 5_000L
-        const val LOW_CELL_MV = 3100f
-        const val LOW_ANCHOR_INTERVAL_MS = 60_000L
-        /** Voltage sag compensation, same constant the Live screen's V-SOC has always used. */
-        const val SAG_MV_PER_A = 0.6f
-        const val LEARN_MIN_AH = 80f
-        const val CAPACITY_MIN_AH = 100f
-        const val CAPACITY_MAX_AH = 200f
-
-        /** Low-end SOC from sag-corrected min-cell mV: 2900 mV = 0 %, 3200 mV = 20 % (existing V-SOC map). */
-        fun lowVoltageSoc(correctedMv: Float): Float =
-            ((correctedMv - 2900f) / 300f * 20f).coerceIn(0f, 20f)
+        const val FULL_BMS_SOC = 100f
     }
 }

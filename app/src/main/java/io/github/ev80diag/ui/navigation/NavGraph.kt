@@ -162,7 +162,7 @@ fun AppNavGraph(vanName: String) {
     }
 
     // the state chip turns amber/red for the worst warning (lowest cell, insulation, spread), with icon + text
-    val live = LiveUiBuilder.build(state, 0.0, null, LiveThresholds(settings.spreadWarnMv, settings.lowCellMv))
+    val live = LiveUiBuilder.build(state, io.github.ev80diag.calc.RangeEstimator.DEFAULT_PRIOR_KWH_PER_100, LiveThresholds(settings.spreadWarnMv, settings.lowCellMv))
     val insulation = state.decoded["insulation_kohm"]?.takeIf { it < 10_000.0 }
         ?.let { WarningRules.insulation(it, settings.insulationLowKOhm.toDouble()) } ?: Level.OK
     val warning = if (live.stale) Level.OK to null else TopBarWarning.of(live, insulation)
