@@ -118,7 +118,7 @@ private fun Stats(s: ChargingScreenState, vm: ChargingViewModel, onShare: (Long)
             else Tile(R.string.charge_result, stringResource(outcomeLabel(s.session.outcome) ?: R.string.charge_finished)
                 .replaceFirstChar { it.uppercase() }, Modifier.weight(1f))
         }
-        TemperaturePanel(ui)
+        TemperaturePanel(ui, dc = s.session.type == "CHARGE_DC")
         Row(Modifier.fillMaxWidth().clickable { showInsulation = true }, horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.charge_insulation) + "  " + (ui.insulationKOhm?.let { formatKOhm(it) } ?: stringResource(R.string.ins_none)))
             if (ui.insulationKOhm != null) StatusChip(ui.insulationLevel, okRes = R.string.ins_good, warnRes = R.string.ins_low, critRes = R.string.ins_critical)

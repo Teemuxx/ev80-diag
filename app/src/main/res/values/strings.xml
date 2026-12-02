@@ -125,9 +125,10 @@
     <string name="charge_temp_minmax">min %1$s · max %2$s</string>
     <string name="charge_temp_ok">ok</string>
     <string name="charge_temp_cold">cold</string>
-    <string name="charge_temp_cold_hint">AC charging won\'t start below about 3 °C. DC charges slowly until the battery heater has warmed the pack.</string>
+    <string name="charge_temp_cold_hint">AC charging won\'t start below about 3 °C. DC charges with less current while the battery is cold.</string>
+    <string name="charge_temp_dc_limit">Below 8 °C the BMS lowers the DC charge current (measured: 59 A at 6 °C, 69 A at 7 °C, 80 A from 8 °C).</string>
     <string name="charge_sensors">%1$d sensors</string>
-    <string name="charge_sensors_hint">light = colder</string>
+    <string name="charge_sensors_hint">°C per sensor, in sensor order (not the physical layout)</string>
     <string name="charge_insulation">Insulation</string>
     <string name="ins_good">good</string>
     <string name="ins_low">low</string>
@@ -253,8 +254,6 @@
     <string name="tile_cons_km">kWh/100 km · %1$s km</string>
     <string name="tiles_pick_title">Show in this tile</string>
     <string name="tiles_hint">Long-press a tile to change it.</string>
-    <string name="battery_bank1">Bank 1 · cells 1–60</string>
-    <string name="battery_bank2">Bank 2 · cells 61–104</string>
     <string name="battery_median">median %1$s V</string>
     <string name="battery_snapshot">Snapshot %1$s · lowest #%2$d %3$s V · highest #%4$d %5$s V</string>
     <string name="battery_tap_hint">tap a cell for its history</string>

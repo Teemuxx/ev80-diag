@@ -125,9 +125,10 @@
     <string name="charge_temp_minmax">min %1$s · max %2$s</string>
     <string name="charge_temp_ok">ok</string>
     <string name="charge_temp_cold">kalt</string>
-    <string name="charge_temp_cold_hint">AC-Laden startet nicht unter etwa 3 °C. DC lädt langsam, bis die Batterieheizung den Akku erwärmt hat.</string>
+    <string name="charge_temp_cold_hint">AC-Laden startet nicht unter etwa 3 °C. DC lädt mit weniger Strom, solange der Akku kalt ist.</string>
+    <string name="charge_temp_dc_limit">Unter 8 °C senkt das BMS den DC-Ladestrom (gemessen: 59 A bei 6 °C, 69 A bei 7 °C, 80 A ab 8 °C).</string>
     <string name="charge_sensors">%1$d Sensoren</string>
-    <string name="charge_sensors_hint">hell = kälter</string>
+    <string name="charge_sensors_hint">°C je Sensor, in Sensor-Reihenfolge (nicht die Einbaulage)</string>
     <string name="charge_insulation">Isolation</string>
     <string name="ins_good">gut</string>
     <string name="ins_low">niedrig</string>
@@ -253,8 +254,6 @@
     <string name="tile_cons_km">kWh/100 km · %1$s km</string>
     <string name="tiles_pick_title">In dieser Kachel zeigen</string>
     <string name="tiles_hint">Kachel lange drücken, um sie zu ändern.</string>
-    <string name="battery_bank1">Bank 1 · Zellen 1–60</string>
-    <string name="battery_bank2">Bank 2 · Zellen 61–104</string>
     <string name="battery_median">Median %1$s V</string>
     <string name="battery_snapshot">Zeitpunkt %1$s · niedrigste #%2$d %3$s V · höchste #%4$d %5$s V</string>
     <string name="battery_tap_hint">Zelle antippen für ihren Verlauf</string>
