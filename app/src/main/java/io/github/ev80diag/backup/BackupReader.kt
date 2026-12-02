@@ -33,10 +33,13 @@ sealed interface RestoreResult {
 object BackupReader {
     const val BATCH = 1000
     private const val SCHEMA = 2
+    /** A backup whose van name is blank restores as this. */
+    const val DEFAULT_NAME = "EV80"
 
     /** The van's name from profile.json, or null when this is not a backup. */
+    /** The van name [read] will use, or null when [zip] is not a backup. */
     fun peekName(zip: File): String? = try {
-        ZipFile(zip).use { z -> z.getEntry("profile.json")?.let { JSONObject(z.getInputStream(it).bufferedReader().readText()).optString("profileName").ifBlank { null } } }
+        ZipFile(zip).use { z -> z.getEntry("profile.json")?.let { JSONObject(z.getInputStream(it).bufferedReader().readText()).optString("profileName").ifBlank { DEFAULT_NAME } } }
     } catch (_: IOException) { null } catch (_: JSONException) { null }
 
     suspend fun read(zip: File, sink: RestoreSink, tmpDir: File, nameOverride: String? = null): RestoreResult {
@@ -47,7 +50,7 @@ object BackupReader {
                     ?: return RestoreResult.Failed(RestoreError.NOT_A_BACKUP, null)
                 if (meta.optInt("schema", 1) > SCHEMA) return RestoreResult.Failed(RestoreError.NEWER_SCHEMA, null)
                 val capacity = if (meta.isNull("capacityAh")) null else meta.optDouble("capacityAh").toFloat().takeIf { it > 0f }
-                val van = ProfileEntity(name = nameOverride ?: meta.optString("profileName").ifBlank { "EV80" },
+                val van = ProfileEntity(name = nameOverride ?: meta.optString("profileName").ifBlank { DEFAULT_NAME },
                     createdMs = meta.optLong("createdMs", 0L), vin = meta.nullableString("vin"), notes = meta.nullableString("notes"),
                     lastOdoKm = meta.nullableDouble("lastOdoKm"), lastChargeKwh = meta.nullableDouble("lastChargeKwh"),
                     lastSeenMs = if (meta.isNull("lastSeenMs")) null else meta.optLong("lastSeenMs"))

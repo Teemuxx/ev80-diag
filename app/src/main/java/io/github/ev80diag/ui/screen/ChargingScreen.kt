@@ -123,6 +123,14 @@ private fun Stats(s: ChargingScreenState, vm: ChargingViewModel, onShare: (Long)
             Text(stringResource(R.string.charge_insulation) + "  " + (ui.insulationKOhm?.let { formatKOhm(it) } ?: stringResource(R.string.ins_none)))
             if (ui.insulationKOhm != null) StatusChip(ui.insulationLevel, okRes = R.string.ins_good, warnRes = R.string.ins_low, critRes = R.string.ins_critical)
         }
+        // the BMS's own warning stage climbs to 3 before it stops a charge (Failure B)
+        ui.insWarnLevel?.takeIf { it >= 1 }?.let { lvl ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.charge_ins_warn_level, lvl), fontSize = 13.sp)
+                val level = io.github.ev80diag.warnings.WarningRules.insulationWarnLevel(lvl)
+                if (level != Level.OK) StatusChip(level, warnRes = R.string.ins_low, critRes = R.string.ins_critical)
+            }
+        }
         if (ui.cellMinMv != null && ui.cellMaxMv != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.charge_cells, "%.2f".format(ui.cellMinMv / 1000.0), "%.2f".format(ui.cellMaxMv / 1000.0), ui.spreadMv ?: 0), fontSize = 12.sp)

@@ -216,10 +216,7 @@
     <string name="live_range_band_dash">%1$s · dash %2$s</string>
     <string name="live_soc_app_sub">app %1$s %%</string>
     <string name="live_speed">Speed</string>
-    <string name="live_consumption">Consumption</string>
     <string name="live_consumption_sub">kWh/100 km now</string>
-    <string name="live_v12">12 V</string>
-    <string name="live_temps">Battery temp</string>
     <string name="spread_ok">normal</string>
     <string name="spread_high">high</string>
     <string name="cell_low">low</string>
@@ -389,4 +386,7 @@
     <string name="mark_voice_failed">The voice note could not be recorded.</string>
     <string name="exp_voice_marks">Voice notes in \"Mark a moment\"</string>
     <string name="exp_voice_hint">Adds a record button to the mark dialog (up to 5 minutes, m4a). The note is shared with the session and in backups, for transcription later. Keep the app in front while recording.</string>
+    <string name="sig_ins_warn_level">Insulation warning level (BMS)</string>
+    <string name="sig_ins_warn_level_expl">The BMS\'s own warning stage from its insulation measurement, 0 to 4. 3 is the last stage before the BMS stops the charge; 4 is the stop.</string>
+    <string name="charge_ins_warn_level">BMS insulation warning level %1$d of 4</string>
 </resources>

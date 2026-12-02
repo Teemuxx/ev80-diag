@@ -165,6 +165,8 @@ class BackupReaderTest {
     @Test fun peekName_readsOnlyTheName() {
         assertEquals("ET", BackupReader.peekName(backup()))
         assertNull(BackupReader.peekName(File(dir, "junk.zip").apply { writeText("x") }))
+        // a blank name restores as "EV80": the question before the restore must name the same
+        assertEquals("EV80", BackupReader.peekName(backup(schemaJson = "{\"schema\": 2, \"profileName\": \"\"}")))
         assertFalse(tmp.listFiles()!!.isNotEmpty())
     }
 

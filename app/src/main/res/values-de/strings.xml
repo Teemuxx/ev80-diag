@@ -216,10 +216,7 @@
     <string name="live_range_band_dash">%1$s · Tacho %2$s</string>
     <string name="live_soc_app_sub">App %1$s %%</string>
     <string name="live_speed">Tempo</string>
-    <string name="live_consumption">Verbrauch</string>
     <string name="live_consumption_sub">kWh/100 km jetzt</string>
-    <string name="live_v12">12 V</string>
-    <string name="live_temps">Akkutemperatur</string>
     <string name="spread_ok">normal</string>
     <string name="spread_high">hoch</string>
     <string name="cell_low">niedrig</string>
@@ -389,4 +386,7 @@
     <string name="mark_voice_failed">Die Sprachnotiz konnte nicht aufgenommen werden.</string>
     <string name="exp_voice_marks">Sprachnotizen bei „Moment markieren“</string>
     <string name="exp_voice_hint">Fügt dem Markieren-Dialog eine Aufnahme-Taste hinzu (bis 5 Minuten, m4a). Die Notiz wird mit der Sitzung geteilt und gesichert, zum späteren Abschreiben. Die App beim Aufnehmen im Vordergrund lassen.</string>
+    <string name="sig_ins_warn_level">Isolations-Warnstufe (BMS)</string>
+    <string name="sig_ins_warn_level_expl">Die eigene Warnstufe des BMS aus seiner Isolationsmessung, 0 bis 4. 3 ist die letzte Stufe, bevor das BMS die Ladung abbricht; 4 ist der Abbruch.</string>
+    <string name="charge_ins_warn_level">BMS-Isolations-Warnstufe %1$d von 4</string>
 </resources>

@@ -153,7 +153,8 @@ fun ConnectScreen(modifier: Modifier = Modifier, onEditVan: (Long) -> Unit = {},
                 Column(Modifier.padding(12.dp)) {
                     Text(stringResource(R.string.update_available, r.version), style = MaterialTheme.typography.titleSmall)
                     Row {
-                        TextButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url))) }) { Text(stringResource(R.string.btn_open)) }
+                        // no browser installed: nothing to open, but no crash either
+                        TextButton({ runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(r.url))) } }) { Text(stringResource(R.string.btn_open)) }
                         TextButton({ vm.settings.dismissedVersion = r.version; io.github.ev80diag.update.UpdateChecker.evaluate(ctx) }) { Text(stringResource(R.string.btn_later)) }
                     }
                 }

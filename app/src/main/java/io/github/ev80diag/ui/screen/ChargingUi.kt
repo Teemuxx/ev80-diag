@@ -15,6 +15,8 @@ data class ChargingUi(
     val chargedKwh: Double?, val elapsedMs: Long, val timeToFullMin: Double?,
     val tempAvg: Double?, val tempMin: Double?, val tempMax: Double?, val temps: IntArray?, val coldLevel: Level,
     val insulationKOhm: Double?, val insulationLevel: Level,
+    /** The BMS's insulation warning level 0 to 4 while a charge runs (not stored in samples). */
+    val insWarnLevel: Int?,
     val cellMinMv: Int?, val cellMaxMv: Int?, val spreadMv: Int?, val spreadLevel: Level,
     val finished: Boolean,
 )
@@ -55,6 +57,7 @@ object ChargingUiBuilder {
             tempAvg = tAvg, tempMin = tMin, tempMax = tMax, temps = if (active) state.temps else null,
             coldLevel = tMin?.let { WarningRules.coldBattery(it, charging = active, cold = t.coldC) } ?: Level.OK,
             insulationKOhm = ins, insulationLevel = ins?.let { WarningRules.insulation(it, low = t.insulationLowKOhm) } ?: Level.OK,
+            insWarnLevel = if (active) d["ins_warn_level"]?.toInt() else null,
             cellMinMv = cMin, cellMaxMv = cMax, spreadMv = spread,
             spreadLevel = if (spread != null && cMax != null) WarningRules.spread(spread, cMax, socBms, charging = true, thresholdMv = t.spreadMv) else Level.OK,
             finished = !active,

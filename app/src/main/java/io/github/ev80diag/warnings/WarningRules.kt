@@ -11,6 +11,13 @@ object WarningRules {
         else -> Level.OK
     }
 
+    /** The BMS's own insulation warning level (0x200 B1 bits 0-2): amber at 2, red at 3, the last level before the stop. */
+    fun insulationWarnLevel(level: Int): Level = when {
+        level >= 3 -> Level.RED
+        level >= 2 -> Level.AMBER
+        else -> Level.OK
+    }
+
     /** The van won't AC charge below about 3 °C; red below 0 °C while charging. */
     fun coldBattery(tMinC: Double, charging: Boolean, cold: Double = 3.0): Level = when {
         charging && tMinC < 0.0 -> Level.RED

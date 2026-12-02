@@ -24,6 +24,8 @@ object SignalTable {
         SignalDef("insulation_kohm", 0x321, 0, 2, "kΩ", CHARGING, VERIFIED, R.string.sig_insulation_kohm, R.string.sig_insulation_kohm_expl),
         SignalDef("insulation_fault", 0x321, 5, 1, "", CHARGING, PROBABLE, R.string.sig_insulation_fault, mask = 0x01),
         SignalDef("bms_state", 0x200, 0, 1, "", CHARGING, VERIFIED, R.string.sig_bms_state, R.string.sig_bms_state_expl),
+        // 0 to 4 (4 = stop); follows 0x321 with hysteresis (2026-11-18, 11 logs)
+        SignalDef("ins_warn_level", 0x200, 1, 1, "", CHARGING, PROBABLE, R.string.sig_ins_warn_level, R.string.sig_ins_warn_level_expl, mask = 0x07),
         SignalDef("hv_flags", 0x580, 1, 1, "", BATTERY, VERIFIED, R.string.sig_hv_flags, R.string.sig_hv_flags_expl),
         SignalDef("charge_counter", 0x590, 5, 2, "kWh", CHARGING, VERIFIED, R.string.sig_charge_counter, R.string.sig_charge_counter_expl, scale = 2.0),
         SignalDef("disch_limit_kw", 0x580, 4, 2, "kW", BATTERY, PROBABLE, R.string.sig_disch_limit_kw, R.string.sig_disch_limit_kw_expl, scale = 0.1, offset = -100.0, naRaw = 0x03FF),

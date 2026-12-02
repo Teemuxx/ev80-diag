@@ -145,7 +145,8 @@ private fun SessionRow(s: SessionEntity, canDelete: Boolean, onShare: () -> Unit
             Icon(when { failed -> Icons.Filled.Error; s.type == "DRIVE" -> Icons.Filled.DirectionsCar; s.type == "HV_ON" -> Icons.Filled.Bolt; else -> Icons.Filled.BatteryChargingFull }, null,
                 tint = if (failed) StatusCritical else MaterialTheme.colorScheme.primary, modifier = Modifier.padding(end = 8.dp))
             Column {
-                Text("$date · ${stringResource(typeRes)}" + (s.chargerName?.let { " · $it" } ?: ""), fontSize = 14.sp)
+                // the number is the id in bundle names and sessions.csv, so a session can be matched to notes
+                Text("#${s.id} · $date · ${stringResource(typeRes)}" + (s.chargerName?.let { " · $it" } ?: ""), fontSize = 14.sp)
                 Text(listOfNotNull(outcomeRes?.let { stringResource(it) }, "$minutes min", s.chargedKwh?.let { "%.1f kWh".format(it) },
                     size?.let { Formatter.formatShortFileSize(ctx, it) }).joinToString(" · "), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
