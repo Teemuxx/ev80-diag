@@ -29,7 +29,7 @@ signal with its CAN source) · Connect · Export & Debug · Experimental · Sett
 
 ## Changes
 
-### 0.6.0 (not yet released)
+### 0.6.0 (2026-12-23)
 
 **Before updating:** use "Back up all data" (Export). The database is upgraded and cannot go back to 0.5.
 In Edit van, check the battery capacity: the default is now 160 Ah; a van used with 0.5 keeps its stored value, often the old 168 Ah.
@@ -56,7 +56,7 @@ In Edit van, check the battery capacity: the default is now 160 Ah; a van used w
 - **Smaller fixes:** session numbers in the Export list; photo and audio file names in a session's mark list;
   the raw monitor's baseline and screen handling; faster reading of backups.
 
-### 0.5.0
+### 0.5.0 (2026-11-18)
 
 First version on GitHub:
 - Live, Battery, Charging and Details screens.
@@ -116,7 +116,7 @@ Deutsch und Englisch.
 
 ## Änderungen
 
-### 0.6.0 (noch nicht veröffentlicht)
+### 0.6.0 (2026-12-23)
 
 **Vor dem Update:** „Alle Daten sichern“ (Export) ausführen. Die Datenbank wird umgestellt und kann nicht
 zurück auf 0.5. Unter „Fahrzeug bearbeiten“ die Batteriekapazität prüfen: Standard ist jetzt 160 Ah; ein mit 0.5
@@ -146,7 +146,7 @@ genutztes Fahrzeug behält seinen gespeicherten Wert, oft die alten 168 Ah.
   Markierungsliste eines Ladevorgangs; Baseline und Bildschirmverhalten des Rohdaten-Monitors; schnelleres Lesen
   von Sicherungen.
 
-### 0.5.0
+### 0.5.0 (2026-11-18)
 
 Erste Version auf GitHub:
 - Bildschirme Live, Batterie, Laden und Details.
